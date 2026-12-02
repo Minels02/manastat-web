@@ -33,6 +33,23 @@ const TYPE_LABELS = [
   "Altro",
 ];
 
+function SetSymbolIcon({ code, size = 20 }) {
+  const [hidden, setHidden] = useState(false);
+  const clean = String(code || "").trim().toLowerCase();
+  if (!clean || clean === "???" || hidden) return null;
+  return (
+    <img
+      src={`https://svgs.scryfall.io/sets/${encodeURIComponent(clean)}.svg`}
+      alt={code}
+      width={size}
+      height={size}
+      className="set-symbol-icon"
+      loading="lazy"
+      onError={() => setHidden(true)}
+    />
+  );
+}
+
 function getUnitPrice(it) {
   const raw = it.foil ? (it.price_eur_foil ?? it.price_eur) : (it.price_eur ?? it.price_eur_foil);
   if (raw === null || raw === undefined || raw === "") return null;
@@ -875,7 +892,10 @@ export default function CollectionPage({ userId }) {
                   }}
                 >
                   <div className="folder-btn-top">
-                    <span className="set-badge">{s.code}</span>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+                      <SetSymbolIcon code={s.code} size={20} />
+                      <span className="set-badge">{s.code}</span>
+                    </span>
                     <span className="folder-btn-val">€ {s.totalVal.toFixed(2)}</span>
                   </div>
                   <div className="folder-btn-title">{s.name}</div>
@@ -900,6 +920,7 @@ export default function CollectionPage({ userId }) {
                 >
                   <ArrowLeft size={14} /> Espansioni
                 </button>
+                <SetSymbolIcon code={activeSetObj.code} size={22} />
                 <span className="set-badge">{activeSetObj.code}</span>
                 <strong style={{ fontSize: "1.05rem" }}>{activeSetObj.name}</strong>
                 <span style={{ color: "var(--muted)", fontSize: "0.86rem" }}>

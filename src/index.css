@@ -128,10 +128,12 @@ button, input, select, textarea {
 
 .main-content {
   flex: 1;
+  min-width: 0;
   margin-left: var(--sidebar-w);
   padding: 14px 28px 28px;
   max-width: 1600px;
   width: 100%;
+  overflow-x: hidden;
 }
 
 .bottom-nav {
@@ -2427,7 +2429,7 @@ button, input, select, textarea {
 
 .ms-stats-top-grid {
   display: grid;
-  grid-template-columns: 290px 1fr;
+  grid-template-columns: 290px minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 16px;
   align-items: stretch;
@@ -2513,19 +2515,21 @@ button, input, select, textarea {
 /* Lista Carte */
 .ms-cards-tab-layout {
   display: grid;
-  grid-template-columns: 1fr 270px;
+  grid-template-columns: minmax(0, 1fr) 270px;
   gap: 16px;
   align-items: start;
 }
 
 .ms-cards-grid-full {
   width: 100%;
+  min-width: 0;
 }
 
 .ms-cards-main {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
 }
 
 .ms-cards-toolbar-row {
@@ -3560,4 +3564,12 @@ button, input, select, textarea {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.set-symbol-icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  filter: invert(1) brightness(0.92);
+  flex-shrink: 0;
 }

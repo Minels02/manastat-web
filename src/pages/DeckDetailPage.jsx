@@ -721,7 +721,7 @@ function CommanderPickerModal({ currentCommanders, onClose, onSaveCommanders }) 
           );
           json = res.ok ? await res.json() : { data: [] };
         }
-        setResults((json.data || []).slice(0, 12));
+        setResults(json.data || []);
       } catch {
         setResults([]);
       } finally {
@@ -1397,12 +1397,15 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
     } finally {
       setLoading(false);
     }
-  }, [deck.id, deck.cards_json, deck.changelog_json]);
+  }, [deck.id]);
 
   useEffect(() => {
     setDeckData(deck);
+  }, [deck]);
+
+  useEffect(() => {
     loadAll();
-  }, [deck, loadAll]);
+  }, [loadAll]);
 
   // Recupero prezzi mancanti da Scryfall
   useEffect(() => {
@@ -1486,7 +1489,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           return;
         }
         const json = await resp.json();
-        setSearchResults((json.data || []).slice(0, 12));
+        setSearchResults(json.data || []);
       } catch {
         setSearchResults([]);
       } finally {
