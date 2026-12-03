@@ -54,7 +54,7 @@ export default function CardDetailModal({
           if (!cancelled) setScryData(json);
         }
       } catch {
-        // fallback ai dati locali
+        // fallback to local data
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -151,7 +151,7 @@ export default function CardDetailModal({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card-detail" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="modal-close-btn" onClick={onClose} title="Chiudi">
+        <button type="button" className="modal-close-btn" onClick={onClose} title="Close">
           <X size={18} />
         </button>
 
@@ -160,7 +160,7 @@ export default function CardDetailModal({
             {imgUrl ? (
               <img src={imgUrl} alt={displayName} />
             ) : (
-              <div style={{ padding: 24, color: "var(--muted)" }}>Immagine non disponibile</div>
+              <div style={{ padding: 24, color: "var(--muted)" }}>Image not available</div>
             )}
             {isFoil && <span className="foil-badge">FOIL</span>}
           </div>
@@ -172,7 +172,7 @@ export default function CardDetailModal({
             className="btn btn-cardmarket"
           >
             <ExternalLink size={15} />
-            <span>Apri su Cardmarket</span>
+            <span>Open on Cardmarket</span>
           </a>
         </div>
 
@@ -186,12 +186,12 @@ export default function CardDetailModal({
           <div style={{ color: "#93c5fd", fontSize: "0.84rem", fontWeight: 600 }}>{setLabel}</div>
 
           <div className="detail-oracle">
-            {loading && !oracleText ? "Caricamento testo Oracle..." : oracleText || "Nessun testo Oracle disponibile."}
+            {loading && !oracleText ? "Loading Oracle text..." : oracleText || "No Oracle text available."}
           </div>
 
           <div className="detail-prices">
             <div className="price-chip">
-              <span>Normale</span>
+              <span>Regular</span>
               <strong>{eur ? `€ ${Number(eur).toFixed(2)}` : "—"}</strong>
             </div>
             <div className="price-chip foil">
@@ -203,7 +203,7 @@ export default function CardDetailModal({
           {canEdit && (
             <div className="detail-edit-box">
               <div className="detail-field">
-                <label>Espansione / Stampa</label>
+                <label>Set / Printing</label>
                 <select
                   className="select-input"
                   style={{ width: "100%", padding: "7px 10px", fontSize: "0.85rem" }}
@@ -212,7 +212,7 @@ export default function CardDetailModal({
                   onChange={(e) => handleEditionChange(e.target.value)}
                 >
                   {loadingPrints ? (
-                    <option value={card.scryfall_id || ""}>Caricamento edizioni...</option>
+                    <option value={card.scryfall_id || ""}>Loading editions...</option>
                   ) : prints.length === 0 ? (
                     <option value={card.scryfall_id || ""}>
                       [{card.set_code}] {card.set_name} #{card.collector_number}
@@ -235,7 +235,7 @@ export default function CardDetailModal({
 
               <div className="detail-edit-row">
                 <div className="detail-field">
-                  <label>Condizione</label>
+                  <label>Condition</label>
                   <select
                     className="select-input"
                     style={{ width: "100%", padding: "7px 10px", fontSize: "0.85rem" }}
@@ -250,7 +250,7 @@ export default function CardDetailModal({
                 </div>
 
                 <div className="detail-field">
-                  <label>Lingua</label>
+                  <label>Language</label>
                   <select
                     className="select-input"
                     style={{ width: "100%", padding: "7px 10px", fontSize: "0.85rem" }}
@@ -265,7 +265,7 @@ export default function CardDetailModal({
                 </div>
 
                 <div className="detail-field">
-                  <label>Finitura</label>
+                  <label>Finish</label>
                   <label className={`detail-foil-toggle ${isFoil ? "active" : ""}`}>
                     <input
                       type="checkbox"
@@ -280,10 +280,10 @@ export default function CardDetailModal({
 
               {typeof onToggleBinder === "function" && (
                 <div className="detail-field">
-                  <label>Binder</label>
+                  <label>Binders</label>
                   {binders.length === 0 ? (
                     <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
-                      Nessun binder creato (puoi crearne uno dalla tab Binder).
+                      No binders created yet (you can create one from the Binders tab).
                     </span>
                   ) : (
                     <div className="detail-binders-row">
@@ -310,7 +310,7 @@ export default function CardDetailModal({
 
           {typeof onChangeQty === "function" && card.quantity !== undefined && (
             <div className="detail-qty-footer">
-              <span style={{ color: "var(--muted)", fontSize: "0.88rem" }}>Copie in collezione:</span>
+              <span style={{ color: "var(--muted)", fontSize: "0.88rem" }}>Copies in collection:</span>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <button
                   type="button"

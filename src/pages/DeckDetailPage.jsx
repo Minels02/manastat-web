@@ -2,30 +2,30 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 
 const CATEGORY_ORDER = [
-  'Comandante',
-  'Creature',
-  'Planeswalker',
-  'Artefatti',
-  'Incantesimi',
-  'Istantanee',
-  'Stregonerie',
-  'Battaglie',
-  'Terre',
-  'Altro',
+  'Commander',
+  'Creatures',
+  'Planeswalkers',
+  'Artifacts',
+  'Enchantments',
+  'Instants',
+  'Sorceries',
+  'Battles',
+  'Lands',
+  'Other',
 ];
 
 function getCardCategory(card) {
-  if (card.is_commander) return 'Comandante';
+  if (card.is_commander) return 'Commander';
   const tl = String(card.type_line || '').toLowerCase();
-  if (tl.includes('creature')) return 'Creature';
-  if (tl.includes('planeswalker')) return 'Planeswalker';
-  if (tl.includes('battle')) return 'Battaglie';
-  if (tl.includes('instant')) return 'Istantanee';
-  if (tl.includes('sorcery')) return 'Stregonerie';
-  if (tl.includes('enchantment')) return 'Incantesimi';
-  if (tl.includes('artifact')) return 'Artefatti';
-  if (tl.includes('land')) return 'Terre';
-  return 'Altro';
+  if (tl.includes('creature')) return 'Creatures';
+  if (tl.includes('planeswalker')) return 'Planeswalkers';
+  if (tl.includes('battle')) return 'Battles';
+  if (tl.includes('instant')) return 'Instants';
+  if (tl.includes('sorcery')) return 'Sorceries';
+  if (tl.includes('enchantment')) return 'Enchantments';
+  if (tl.includes('artifact')) return 'Artifacts';
+  if (tl.includes('land')) return 'Lands';
+  return 'Other';
 }
 
 function toNormalImage(url) {
@@ -55,19 +55,19 @@ function extractScryfallPrice(sc, foil = false) {
   return Number.isFinite(num) ? num : null;
 }
 
-/* ===== HELPER CHANGELOG (COMPATIBILE DESKTOP + WEB) ===== */
+/* ===== CHANGELOG HELPERS (DESKTOP + WEB COMPATIBLE) ===== */
 function extractLogDateAndTime(entry) {
   if (!entry || typeof entry !== 'object') return { day: '', time: '' };
   const raw = String(entry.date || entry.day || entry.timestamp || '').trim();
   let day = '';
   let time = String(entry.time || '').trim();
 
-  // YYYY-MM-DD o YYYY/MM/DD
+  // YYYY-MM-DD or YYYY/MM/DD
   const isoMatch = raw.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/);
   if (isoMatch) {
     day = `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
   } else {
-    // DD/MM/YYYY o DD-MM-YYYY
+    // DD/MM/YYYY or DD-MM-YYYY
     const itMatch = raw.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
     if (itMatch) {
       day = `${itMatch[3]}-${itMatch[2]}-${itMatch[1]}`;
@@ -154,7 +154,7 @@ function reconstructDeckAtDate(currentCards, changelog, targetDayYmd) {
 
   return Array.from(state.values()).sort((a, b) => {
     if (a.is_commander !== b.is_commander) return a.is_commander ? -1 : 1;
-    return a.name.localeCompare(b.name, 'it');
+    return a.name.localeCompare(b.name, 'en');
   });
 }
 
@@ -197,7 +197,7 @@ function parseDecklistText(rawText) {
       continue;
     }
 
-    // Rimuove tag finali tipo *F*, *E*, #tag, ecc.
+    // Strip trailing tags like *F*, *E*, #tag, etc.
     let cleaned = line.replace(/\s+\*[A-Z0-9]+\*.*$/i, '').replace(/\s+#.*$/, '').trim();
     const qtyMatch = cleaned.match(/^(\d+)\s*x?\s+(.+)$/i);
     let qty = 1;
@@ -206,7 +206,7 @@ function parseDecklistText(rawText) {
       cleaned = qtyMatch[2].trim();
     }
 
-    // Estrae eventuale (SET) numero
+    // Extract optional (SET) collector number
     const setMatch = cleaned.match(/^(.+?)\s+\(([A-Za-z0-9]{2,6})\)\s*([A-Za-z0-9-]+)?$/);
     let name = cleaned;
     let setCode = '';
@@ -338,7 +338,7 @@ function WinLossDonut({ wins, losses }) {
         {total > 0 ? `${winPct.toFixed(1)}%` : '—'}
       </text>
       <text x="61" y="75" textAnchor="middle" fill="#9aa4b8" fontSize="11">
-        {total > 0 ? `${wins}V - ${losses}S` : 'Nessuna partita'}
+        {total > 0 ? `${wins}W - ${losses}L` : 'No matches'}
       </text>
     </svg>
   );
@@ -393,7 +393,7 @@ function WinrateTrendChart({ history, mode, rangeDays, changelog, onClickModDay 
     points.length === 1 ? padL + plotW / 2 : padL + (i / (points.length - 1)) * plotW;
   const getY = (wr) => padT + plotH - (wr / 100) * plotH;
 
-  // Linee verticali modifiche (legge sia date che timestamp)
+  // Vertical edit markers (reads both date and timestamp)
   const modMarkers = useMemo(() => {
     if (!points.length || !Array.isArray(changelog) || !changelog.length) return [];
 
@@ -449,7 +449,7 @@ function WinrateTrendChart({ history, mode, rangeDays, changelog, onClickModDay 
   if (points.length === 0) {
     return (
       <div className="ms-chart-empty">
-        Registra almeno una sessione per visualizzare l&apos;andamento nel tempo.
+        Log at least one session to view performance over time.
       </div>
     );
   }
@@ -501,7 +501,7 @@ function WinrateTrendChart({ history, mode, rangeDays, changelog, onClickModDay 
               r={m.isLatest ? 4 : 3}
               fill={m.isLatest ? '#ffd166' : '#94a3b8'}
             >
-              <title>{`Modifica mazzo del ${m.day} (clicca per aprire il registro)`}</title>
+              <title>{`Deck edit on ${m.day} (click to open changelog)`}</title>
             </circle>
           </g>
         ))}
@@ -514,7 +514,7 @@ function WinrateTrendChart({ history, mode, rangeDays, changelog, onClickModDay 
           return (
             <g key={p.day}>
               <circle cx={cx} cy={cy} r="4.5" fill="#2e86de" stroke="#161b26" strokeWidth="1.5">
-                <title>{`${p.day} — ${p.wins}V/${p.matches}G (${p.wr.toFixed(1)}%)`}</title>
+                <title>{`${p.day} — ${p.wins}W/${p.matches}M (${p.wr.toFixed(1)}%)`}</title>
               </circle>
               {(points.length <= 8 ||
                 i === 0 ||
@@ -532,7 +532,7 @@ function WinrateTrendChart({ history, mode, rangeDays, changelog, onClickModDay 
   );
 }
 
-/* ===== CALENDARIO STORICO SESSIONI ===== */
+/* ===== SESSION HISTORY CALENDAR ===== */
 function SessionHistoryCalendar({ history, onDeleteRow }) {
   const byDay = useMemo(() => {
     const map = new Map();
@@ -564,14 +564,14 @@ function SessionHistoryCalendar({ history, onDeleteRow }) {
     history.length > 0 ? String(history[0].played_on || '').slice(0, 10) : todayIso()
   );
 
-  const monthLabel = new Date(viewYear, viewMonth, 1).toLocaleDateString('it-IT', {
+  const monthLabel = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', {
     month: 'long',
     year: 'numeric',
   });
 
   const cells = useMemo(() => {
     const first = new Date(viewYear, viewMonth, 1);
-    const startOffset = (first.getDay() + 6) % 7; // Lun = 0
+    const startOffset = (first.getDay() + 6) % 7; // Mon = 0
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     const arr = [];
     for (let i = 0; i < startOffset; i++) arr.push(null);
@@ -616,7 +616,7 @@ function SessionHistoryCalendar({ history, onDeleteRow }) {
         </div>
 
         <div className="ms-cal-weekdays">
-          {['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map((w) => (
+          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => (
             <div key={w}>{w}</div>
           ))}
         </div>
@@ -640,7 +640,7 @@ function SessionHistoryCalendar({ history, onDeleteRow }) {
                 <span className="ms-cal-day-num">{cell.dayNum}</span>
                 {hasGames && (
                   <span className={`ms-cal-day-badge ${wr >= 50 ? 'win' : 'loss'}`}>
-                    {cell.info.wins}V-{losses}S
+                    {cell.info.wins}W-{losses}L
                   </span>
                 )}
               </button>
@@ -651,16 +651,16 @@ function SessionHistoryCalendar({ history, onDeleteRow }) {
 
       <div className="ms-cal-day-detail">
         <div className="ms-cal-detail-head">
-          <strong>Sessioni del {selectedDay}</strong>
+          <strong>Sessions on {selectedDay}</strong>
           {selectedInfo && (
             <span className="ms-count-pill">
-              {selectedInfo.wins}V - {Math.max(0, selectedInfo.matches - selectedInfo.wins)}S
+              {selectedInfo.wins}W - {Math.max(0, selectedInfo.matches - selectedInfo.wins)}L
             </span>
           )}
         </div>
 
         {!selectedInfo || selectedInfo.rows.length === 0 ? (
-          <p className="ms-muted">Nessuna sessione registrata in questa data.</p>
+          <p className="ms-muted">No sessions recorded on this date.</p>
         ) : (
           <div className="ms-history-list">
             {selectedInfo.rows.map((r) => {
@@ -671,14 +671,14 @@ function SessionHistoryCalendar({ history, onDeleteRow }) {
               return (
                 <div key={r.id} className="ms-history-row">
                   <span className="ms-history-score">
-                    {w}V - {l}S <span className="ms-muted">({m}G · {wr}%)</span>
+                    {w}W - {l}L <span className="ms-muted">({m}M · {wr}%)</span>
                   </span>
                   <button
                     type="button"
                     className="ms-btn-ghost ms-btn-sm"
                     onClick={() => onDeleteRow(r.id)}
                   >
-                    Elimina
+                    Delete
                   </button>
                 </div>
               );
@@ -690,7 +690,7 @@ function SessionHistoryCalendar({ history, onDeleteRow }) {
   );
 }
 
-/* ===== MODALE SELEZIONE / CAMBIO COMANDANTE + PARTNER ===== */
+/* ===== COMMANDER + PARTNER PICKER MODAL ===== */
 function CommanderPickerModal({ currentCommanders, onClose, onSaveCommanders }) {
   const [slot1, setSlot1] = useState(currentCommanders[0] || null);
   const [slot2, setSlot2] = useState(currentCommanders[1] || null);
@@ -752,9 +752,9 @@ function CommanderPickerModal({ currentCommanders, onClose, onSaveCommanders }) 
       <div className="ms-modal ms-cmd-picker-modal" onClick={(e) => e.stopPropagation()}>
         <div className="ms-modal-header">
           <div>
-            <h3>Gestisci Comandante &amp; Partner</h3>
+            <h3>Manage Commander &amp; Partner</h3>
             <p className="ms-muted">
-              Seleziona uno slot (Comandante o Partner opzionale) e cerca la carta su Scryfall.
+              Select a slot (Commander or optional Partner) and search for the card on Scryfall.
             </p>
           </div>
           <button type="button" className="ms-icon-btn" onClick={onClose}>
@@ -768,7 +768,7 @@ function CommanderPickerModal({ currentCommanders, onClose, onSaveCommanders }) 
             onClick={() => setActiveSlot(1)}
           >
             <div className="ms-cmd-slot-top">
-              <span className="ms-cmd-slot-label">Comandante</span>
+              <span className="ms-cmd-slot-label">Commander</span>
               {slot1 && (
                 <button
                   type="button"
@@ -785,7 +785,7 @@ function CommanderPickerModal({ currentCommanders, onClose, onSaveCommanders }) 
               )}
             </div>
             <div className={`ms-cmd-slot-value ${slot1 ? '' : 'empty'}`}>
-              {slot1 ? slot1.name : 'Clicca per scegliere...'}
+              {slot1 ? slot1.name : 'Click to choose...'}
             </div>
           </div>
 
@@ -794,7 +794,7 @@ function CommanderPickerModal({ currentCommanders, onClose, onSaveCommanders }) 
             onClick={() => setActiveSlot(2)}
           >
             <div className="ms-cmd-slot-top">
-              <span className="ms-cmd-slot-label">Partner (opzionale)</span>
+              <span className="ms-cmd-slot-label">Partner (optional)</span>
               {slot2 && (
                 <button
                   type="button"
@@ -810,7 +810,7 @@ function CommanderPickerModal({ currentCommanders, onClose, onSaveCommanders }) 
               )}
             </div>
             <div className={`ms-cmd-slot-value ${slot2 ? '' : 'empty'}`}>
-              {slot2 ? slot2.name : '+ Aggiungi Partner'}
+              {slot2 ? slot2.name : '+ Add Partner'}
             </div>
           </div>
         </div>
@@ -820,15 +820,15 @@ function CommanderPickerModal({ currentCommanders, onClose, onSaveCommanders }) 
           className="ms-input"
           placeholder={
             activeSlot === 1
-              ? 'Cerca Comandante su Scryfall...'
-              : 'Cerca Partner / Background su Scryfall...'
+              ? 'Search Commander on Scryfall...'
+              : 'Search Partner / Background on Scryfall...'
           }
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           autoFocus
         />
 
-        {loading && <div className="ms-muted">Ricerca su Scryfall...</div>}
+        {loading && <div className="ms-muted">Searching Scryfall...</div>}
 
         {results.length > 0 && (
           <div className="ms-search-visual-grid">
@@ -864,7 +864,7 @@ function CommanderPickerModal({ currentCommanders, onClose, onSaveCommanders }) 
 
         <div className="ms-modal-footer">
           <button type="button" className="ms-btn-ghost" onClick={onClose}>
-            Annulla
+            Cancel
           </button>
           <button
             type="button"
@@ -880,7 +880,7 @@ function CommanderPickerModal({ currentCommanders, onClose, onSaveCommanders }) 
               }
             }}
           >
-            {saving ? 'Salvataggio...' : 'Salva comandanti'}
+            {saving ? 'Saving...' : 'Save Commanders'}
           </button>
         </div>
       </div>
@@ -888,7 +888,7 @@ function CommanderPickerModal({ currentCommanders, onClose, onSaveCommanders }) 
   );
 }
 
-/* ===== MODALE IMPORTA LISTA ===== */
+/* ===== IMPORT DECKLIST MODAL ===== */
 function ImportDeckModal({ onClose, onImport }) {
   const [text, setText] = useState('');
   const [mode, setMode] = useState('merge'); // merge | replace
@@ -898,17 +898,17 @@ function ImportDeckModal({ onClose, onImport }) {
   async function handleRun() {
     const parsed = parseDecklistText(text);
     if (parsed.length === 0) {
-      setMsg('Nessuna carta valida trovata nel testo.');
+      setMsg('No valid cards found in the text.');
       return;
     }
     setRunning(true);
-    setMsg(`Ricerca di ${parsed.length} righe su Scryfall...`);
+    setMsg(`Searching ${parsed.length} lines on Scryfall...`);
     try {
       const summary = await onImport(parsed, mode);
       setMsg(summary);
       setTimeout(() => onClose(), 700);
     } catch (err) {
-      setMsg(err.message || 'Errore durante l’importazione.');
+      setMsg(err.message || 'Error during import.');
     } finally {
       setRunning(false);
     }
@@ -919,9 +919,9 @@ function ImportDeckModal({ onClose, onImport }) {
       <div className="ms-modal" onClick={(e) => e.stopPropagation()}>
         <div className="ms-modal-header">
           <div>
-            <h3>Importa lista mazzo</h3>
+            <h3>Import Decklist</h3>
             <p className="ms-muted">
-              Incolla una lista da Moxfield, Archidekt, ManaBox o testo semplice (es. 1 Sol Ring).
+              Paste a list from Moxfield, Archidekt, ManaBox, or plain text (e.g. 1 Sol Ring).
             </p>
           </div>
           <button type="button" className="ms-icon-btn" onClick={onClose}>
@@ -944,7 +944,7 @@ function ImportDeckModal({ onClose, onImport }) {
               checked={mode === 'merge'}
               onChange={() => setMode('merge')}
             />
-            <span>Aggiungi alla lista attuale</span>
+            <span>Add to current list</span>
           </label>
           <label className="ms-checkbox-row">
             <input
@@ -953,7 +953,7 @@ function ImportDeckModal({ onClose, onImport }) {
               checked={mode === 'replace'}
               onChange={() => setMode('replace')}
             />
-            <span>Sostituisci intera lista</span>
+            <span>Replace entire list</span>
           </label>
         </div>
 
@@ -961,10 +961,10 @@ function ImportDeckModal({ onClose, onImport }) {
 
         <div className="ms-modal-footer">
           <button type="button" className="ms-btn-ghost" onClick={onClose} disabled={running}>
-            Annulla
+            Cancel
           </button>
           <button type="button" className="ms-btn-primary" onClick={handleRun} disabled={running}>
-            {running ? 'Importazione...' : 'Importa carte'}
+            {running ? 'Importing...' : 'Import Cards'}
           </button>
         </div>
       </div>
@@ -972,7 +972,7 @@ function ImportDeckModal({ onClose, onImport }) {
   );
 }
 
-/* ===== MODALE ESPORTA LISTA (ATTUALE O STORICA) ===== */
+/* ===== EXPORT DECKLIST MODAL (CURRENT OR HISTORICAL) ===== */
 function ExportDeckModal({ title, filename, content, onClose }) {
   const [copied, setCopied] = useState(false);
 
@@ -1010,13 +1010,13 @@ function ExportDeckModal({ title, filename, content, onClose }) {
 
         <div className="ms-modal-footer">
           <button type="button" className="ms-btn-ghost" onClick={onClose}>
-            Chiudi
+            Close
           </button>
           <button type="button" className="ms-btn-ghost" onClick={handleDownload}>
-            Scarica .txt
+            Download .txt
           </button>
           <button type="button" className="ms-btn-primary" onClick={handleCopy}>
-            {copied ? 'Copiata!' : 'Copia negli appunti'}
+            {copied ? 'Copied!' : 'Copy to Clipboard'}
           </button>
         </div>
       </div>
@@ -1024,7 +1024,7 @@ function ExportDeckModal({ title, filename, content, onClose }) {
   );
 }
 
-/* ===== MODALE DETTAGLIO CARTA ===== */
+/* ===== CARD DETAIL MODAL ===== */
 function DeckCardModal({
   card,
   onClose,
@@ -1061,7 +1061,7 @@ function DeckCardModal({
         const json = await res.json();
         if (!cancelled) setPrints(json.data || []);
       } catch {
-        // ignora
+        // ignore
       } finally {
         if (!cancelled) setLoadingPrints(false);
       }
@@ -1158,18 +1158,18 @@ function DeckCardModal({
               {previewImg ? (
                 <img src={previewImg} alt={card.name} className="ms-card-detail-img" />
               ) : (
-                <div className="ms-hover-placeholder">Nessuna immagine</div>
+                <div className="ms-hover-placeholder">No image</div>
               )}
               {isProxy && <span className="ms-proxy-badge-overlay">PROXY</span>}
             </div>
             <div className="ms-card-price-summary">
-              <span>Prezzo unitario:</span>
+              <span>Unit price:</span>
               <strong className="ms-price-green">
                 {isProxy
                   ? 'Proxy (€ 0.00)'
                   : livePrice !== null
                   ? `€ ${livePrice.toFixed(2)}`
-                  : 'N/D'}
+                  : 'N/A'}
               </strong>
             </div>
           </div>
@@ -1177,19 +1177,19 @@ function DeckCardModal({
           <div className="ms-card-detail-info">
             <div className="ms-oracle-box">
               <p className="ms-oracle-text">
-                {card.oracle_text || activePrint?.oracle_text || 'Nessun testo Oracle.'}
+                {card.oracle_text || activePrint?.oracle_text || 'No Oracle text.'}
               </p>
               {(activePrint?.power || activePrint?.loyalty) && (
                 <div className="ms-card-pt">
                   {activePrint.power
                     ? `${activePrint.power}/${activePrint.toughness}`
-                    : `Lealtà: ${activePrint.loyalty}`}
+                    : `Loyalty: ${activePrint.loyalty}`}
                 </div>
               )}
             </div>
 
             <div className="ms-detail-control-row">
-              <span>Copie nel mazzo</span>
+              <span>Copies in deck</span>
               <div className="ms-qty-controls">
                 <button
                   type="button"
@@ -1212,7 +1212,7 @@ function DeckCardModal({
                   className="ms-btn-danger ms-btn-sm"
                   onClick={() => onRemoveCard(card)}
                 >
-                  Rimuovi
+                  Remove
                 </button>
               </div>
             </div>
@@ -1232,21 +1232,21 @@ function DeckCardModal({
                   checked={isProxy}
                   onChange={(e) => setIsProxy(e.target.checked)}
                 />
-                <span>Segna come Proxy</span>
+                <span>Mark as Proxy</span>
               </label>
             </div>
 
             <div className="ms-edition-picker">
-              <div className="ms-section-mini-label">Edizione / Stampa ({prints.length})</div>
+              <div className="ms-section-mini-label">Edition / Printing ({prints.length})</div>
               <input
                 type="text"
                 className="ms-input ms-input-sm"
-                placeholder="Filtra edizione per nome o codice set..."
+                placeholder="Filter edition by name or set code..."
                 value={printFilter}
                 onChange={(e) => setPrintFilter(e.target.value)}
               />
               {loadingPrints ? (
-                <div className="ms-muted">Caricamento edizioni da Scryfall...</div>
+                <div className="ms-muted">Loading editions from Scryfall...</div>
               ) : (
                 <select
                   className="ms-select"
@@ -1279,7 +1279,7 @@ function DeckCardModal({
                     onOpenCommanderPicker();
                   }}
                 >
-                  Cambia comandante / Partner
+                  Change Commander / Partner
                 </button>
               </div>
             )}
@@ -1288,7 +1288,7 @@ function DeckCardModal({
 
         <div className="ms-modal-footer">
           <button type="button" className="ms-btn-ghost" onClick={onClose}>
-            Chiudi
+            Close
           </button>
           <button
             type="button"
@@ -1296,7 +1296,7 @@ function DeckCardModal({
             onClick={handleSaveChanges}
             disabled={savingMeta}
           >
-            {savingMeta ? 'Salvataggio...' : 'Salva modifiche'}
+            {savingMeta ? 'Saving...' : 'Save Changes'}
           </button>
         </div>
       </div>
@@ -1317,22 +1317,22 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
   const [error, setError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
 
-  // Inserimento rapido partita
+  // Quick session logging
   const [playedOn, setPlayedOn] = useState(todayIso());
   const [matchCount, setMatchCount] = useState(1);
   const [winCount, setWinCount] = useState(0);
   const [savingMatch, setSavingMatch] = useState(false);
 
-  // Controlli grafico
+  // Chart controls
   const [chartMode, setChartMode] = useState('cumulative');
   const [chartRange, setChartRange] = useState(0);
 
-  // Ricerca aggiunta carte Scryfall
+  // Scryfall card search
   const [cardSearch, setCardSearch] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searchingCards, setSearchingCards] = useState(false);
 
-  // Anteprima hover e modali
+  // Hover preview & modals
   const [hoverCard, setHoverCard] = useState(null);
   const [selectedCard, setSelectedCard] = useState(null);
   const [showCommanderPicker, setShowCommanderPicker] = useState(false);
@@ -1393,7 +1393,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
       setCards(merged);
       setChangelog(Array.isArray(deck.changelog_json) ? deck.changelog_json : []);
     } catch (err) {
-      setError(err.message || 'Errore nel caricamento del mazzo.');
+      setError(err.message || 'Error loading deck.');
     } finally {
       setLoading(false);
     }
@@ -1407,7 +1407,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
     loadAll();
   }, [loadAll]);
 
-  // Recupero prezzi mancanti da Scryfall
+  // Fetch missing prices from Scryfall
   useEffect(() => {
     const missing = cards.filter((c) => c.price_eur === null || c.price_eur === undefined);
     if (missing.length === 0) return;
@@ -1453,7 +1453,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           );
         }
       } catch {
-        // ignora
+        // ignore
       }
     }
     fetchMissingPrices();
@@ -1462,7 +1462,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
     };
   }, [cards.length]);
 
-  // Ricerca Scryfall
+  // Scryfall search
   useEffect(() => {
     const q = cardSearch.trim();
     if (q.length < 2) {
@@ -1499,12 +1499,12 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
     return () => clearTimeout(t);
   }, [cardSearch, isCommanderFormat, commanderCi]);
 
-  // Raggruppa il changelog per giorno (compatibile con timestamp desktop e date web)
+  // Group changelog by day (compatible with desktop timestamp and web date)
   const groupedChangelog = useMemo(() => {
     const map = new Map();
     changelog.forEach((entry, origIdx) => {
       const { day, time } = extractLogDateAndTime(entry);
-      const dayKey = day || 'Data sconosciuta';
+      const dayKey = day || 'Unknown date';
       if (!map.has(dayKey)) {
         map.set(dayKey, {
           day: dayKey,
@@ -1582,7 +1582,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
       .eq('owner_id', user.id);
   }
 
-  // Statistiche aggregate
+  // Aggregated stats
   const stats = useMemo(() => {
     let matches = 0;
     let wins = 0;
@@ -1597,14 +1597,14 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
     return { matches, wins, losses, winrate };
   }, [history]);
 
-  // Conteggio carte, prezzo totale e raggruppamento
+  // Card count, total price, and grouping
   const { totalCards, totalPrice, groupedCards } = useMemo(() => {
     let total = 0;
     let sumEur = 0;
     const groups = new Map();
 
     if (isCommanderFormat) {
-      groups.set('Comandante', []);
+      groups.set('Commander', []);
     }
 
     for (const c of cards) {
@@ -1622,7 +1622,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
       const list = groups
         .get(cat)
         .slice()
-        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it'));
+        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'en'));
       const count = list.reduce((s, c) => s + Math.max(1, Number(c.quantity || 1)), 0);
       return { category: cat, count, list };
     });
@@ -1679,9 +1679,9 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
       setHistory((prev) => [data, ...prev]);
       setMatchCount(1);
       setWinCount(0);
-      setStatusMsg('Sessione aggiunta!');
+      setStatusMsg('Session added!');
     } catch (err) {
-      setError(err.message || 'Errore nel salvataggio della sessione.');
+      setError(err.message || 'Error saving session.');
     } finally {
       setSavingMatch(false);
     }
@@ -1774,7 +1774,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
     await recordChangelog({ added: [sc.name] });
   }
 
-  // Salva Comandante + Partner (1 o 2 slot)
+  // Save Commander + Partner (1 or 2 slots)
   async function handleSaveCommanders(chosenSlots) {
     setError('');
     const chosenNames = new Set(chosenSlots.map((s) => String(s.name || '').toLowerCase()));
@@ -1782,7 +1782,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
     const addedLog = [];
     const updatedLog = [];
 
-    // Declassa i vecchi comandanti non più selezionati
+    // Demote old commanders no longer selected
     for (let i = 0; i < next.length; i++) {
       const c = next[i];
       if (c.is_commander && !chosenNames.has(String(c.name || '').toLowerCase())) {
@@ -1790,7 +1790,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           await supabase.from('deck_cards').update({ is_commander: false }).eq('id', c.id);
         }
         next[i] = { ...c, is_commander: false };
-        updatedLog.push(`Rimosso ruolo Comandante: ${c.name}`);
+        updatedLog.push(`Removed Commander role: ${c.name}`);
       }
     }
 
@@ -1835,7 +1835,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           quantity: 1,
           color_identity: sc.color_identity || ex.color_identity || [],
         };
-        updatedLog.push(`Impostato Comandante: ${sc.name}`);
+        updatedLog.push(`Set Commander: ${sc.name}`);
       } else {
         const newRow = {
           deck_id: deckData.id,
@@ -1881,7 +1881,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
     }
   }
 
-  // Importa lista da Moxfield / Archidekt / ManaBox
+  // Import list from Moxfield / Archidekt / ManaBox
   async function handleImportDecklist(parsedItems, mode) {
     const foundMap = new Map();
     for (let i = 0; i < parsedItems.length; i += 75) {
@@ -1896,7 +1896,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifiers }),
       });
-      if (!res.ok) throw new Error('Errore nella risposta di Scryfall.');
+      if (!res.ok) throw new Error('Error in Scryfall response.');
       const json = await res.json();
       for (const sc of json.data || []) {
         foundMap.set(String(sc.name || '').toLowerCase(), sc);
@@ -1995,7 +1995,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
     if (addedNames.length > 0) {
       await recordChangelog({ added: addedNames });
     }
-    return `Importate ${addedNames.length} carte con successo!`;
+    return `Successfully imported ${addedNames.length} cards!`;
   }
 
   async function handleChangeQty(card, delta) {
@@ -2022,7 +2022,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
   }
 
   async function handleRemoveCard(card) {
-    if (!window.confirm(`Rimuovere "${card.name}" dal mazzo?`)) return;
+    if (!window.confirm(`Remove "${card.name}" from the deck?`)) return;
     if (card.id) {
       const { error: delErr } = await supabase.from('deck_cards').delete().eq('id', card.id);
       if (delErr) {
@@ -2055,7 +2055,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
   }
 
   async function handleRenameDeck() {
-    const nextName = window.prompt('Nuovo nome del mazzo:', deckData.name);
+    const nextName = window.prompt('New deck name:', deckData.name);
     if (!nextName || !nextName.trim() || nextName.trim() === deckData.name) return;
     const trimmed = nextName.trim();
     const { error: upErr } = await supabase
@@ -2074,7 +2074,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
   }
 
   async function handleDeleteDeck() {
-    if (!window.confirm(`Eliminare definitivamente il mazzo "${deckData.name}"?`)) return;
+    if (!window.confirm(`Permanently delete the deck "${deckData.name}"?`)) return;
     const { error: delErr } = await supabase
       .from('decks')
       .delete()
@@ -2090,9 +2090,9 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
   }
 
   function handleOpenExportCurrent() {
-    const safeName = String(deckData.name || 'mazzo').replace(/[^a-z0-9_-]+/gi, '_');
+    const safeName = String(deckData.name || 'deck').replace(/[^a-z0-9_-]+/gi, '_');
     setExportModalData({
-      title: `Esporta lista — ${deckData.name}`,
+      title: `Export List — ${deckData.name}`,
       filename: `${safeName}.txt`,
       content: formatDecklistText(cards),
     });
@@ -2100,9 +2100,9 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
 
   function handleOpenExportForDay(dayYmd) {
     const snapshot = reconstructDeckAtDate(cards, changelog, dayYmd);
-    const safeName = String(deckData.name || 'mazzo').replace(/[^a-z0-9_-]+/gi, '_');
+    const safeName = String(deckData.name || 'deck').replace(/[^a-z0-9_-]+/gi, '_');
     setExportModalData({
-      title: `Lista del ${dayYmd} — ${deckData.name}`,
+      title: `List from ${dayYmd} — ${deckData.name}`,
       filename: `${safeName}_${dayYmd}.txt`,
       content: formatDecklistText(snapshot),
     });
@@ -2112,14 +2112,14 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
     <div className="ms-page">
       <div className="ms-detail-topbar">
         <button type="button" className="ms-btn-ghost" onClick={onBack}>
-          ← I miei mazzi
+          ← My Decks
         </button>
         <div className="ms-header-actions">
           <button type="button" className="ms-btn-ghost" onClick={handleRenameDeck}>
-            Rinomina
+            Rename
           </button>
           <button type="button" className="ms-btn-danger" onClick={handleDeleteDeck}>
-            Elimina
+            Delete
           </button>
         </div>
       </div>
@@ -2143,14 +2143,14 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
             <ColorIdentityPips colors={commanderCi} size={21} />
           </div>
           <div className="ms-detail-hero-meta">
-            <span className="ms-format-badge">{deckData.type || 'Altro'}</span>
-            <span className="ms-count-pill">{totalCards} carte</span>
+            <span className="ms-format-badge">{deckData.type || 'Other'}</span>
+            <span className="ms-count-pill">{totalCards} cards</span>
             {totalPrice > 0 && (
               <span className="ms-price-pill">€ {totalPrice.toFixed(2)}</span>
             )}
             {stats.matches > 0 && (
               <span className="ms-deck-stats">
-                {stats.wins}V - {stats.losses}S{' '}
+                {stats.wins}W - {stats.losses}L{' '}
                 <strong className={stats.winrate >= 50 ? 'ms-text-green' : 'ms-text-red'}>
                   ({stats.winrate.toFixed(1)}%)
                 </strong>
@@ -2163,10 +2163,10 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
       {error && <div className="ms-alert-error">{error}</div>}
       {statusMsg && <div className="ms-alert-ok">{statusMsg}</div>}
 
-      {/* Barra rapida inserimento sessione */}
+      {/* Quick session logging bar */}
       <form className="ms-quick-session-bar" onSubmit={handleAddSession}>
         <div className="ms-quick-field">
-          <label>Giorno</label>
+          <label>Day</label>
           <input
             type="date"
             className="ms-input"
@@ -2176,7 +2176,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           />
         </div>
         <div className="ms-quick-field">
-          <label>Partite</label>
+          <label>Matches</label>
           <input
             type="number"
             min="1"
@@ -2190,7 +2190,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           />
         </div>
         <div className="ms-quick-field">
-          <label>Vittorie</label>
+          <label>Wins</label>
           <input
             type="number"
             min="0"
@@ -2203,54 +2203,54 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           />
         </div>
         <button type="submit" className="ms-btn-primary" disabled={savingMatch}>
-          {savingMatch ? 'Salvo...' : '+ Aggiungi sessione'}
+          {savingMatch ? 'Saving...' : '+ Add Session'}
         </button>
       </form>
 
-      {/* Schede */}
+      {/* Tabs */}
       <div className="ms-folder-tabs">
         <button
           type="button"
           className={`ms-folder-tab ${activeTab === 'stats' ? 'active' : ''}`}
           onClick={() => setActiveTab('stats')}
         >
-          Statistiche e Storico
+          Stats &amp; History
         </button>
         <button
           type="button"
           className={`ms-folder-tab ${activeTab === 'cards' ? 'active' : ''}`}
           onClick={() => setActiveTab('cards')}
         >
-          Lista Carte ({totalCards})
+          Card List ({totalCards})
         </button>
         <button
           type="button"
           className={`ms-folder-tab ${activeTab === 'changelog' ? 'active' : ''}`}
           onClick={() => setActiveTab('changelog')}
         >
-          Registro Modifiche ({groupedChangelog.length})
+          Changelog ({groupedChangelog.length})
         </button>
       </div>
 
       {loading ? (
-        <div className="ms-empty-state">Caricamento dati del mazzo...</div>
+        <div className="ms-empty-state">Loading deck data...</div>
       ) : activeTab === 'stats' ? (
         <div className="ms-detail-stats-layout">
           <div className="ms-stats-top-grid">
             <div className="ms-panel ms-donut-panel">
-              <h3>Riepilogo Win/Loss</h3>
+              <h3>Win/Loss Summary</h3>
               <WinLossDonut wins={stats.wins} losses={stats.losses} />
               <div className="ms-mini-kpis">
                 <div>
-                  <span className="ms-muted">Partite</span>
+                  <span className="ms-muted">Matches</span>
                   <strong>{stats.matches}</strong>
                 </div>
                 <div>
-                  <span className="ms-muted">Vittorie</span>
+                  <span className="ms-muted">Wins</span>
                   <strong className="ms-text-green">{stats.wins}</strong>
                 </div>
                 <div>
-                  <span className="ms-muted">Sconfitte</span>
+                  <span className="ms-muted">Losses</span>
                   <strong className="ms-text-red">{stats.losses}</strong>
                 </div>
               </div>
@@ -2258,24 +2258,24 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
 
             <div className="ms-panel">
               <div className="ms-panel-header">
-                <h3>Andamento Winrate</h3>
+                <h3>Winrate Trend</h3>
                 <div className="ms-chart-controls">
                   <select
                     className="ms-select ms-select-sm"
                     value={chartRange}
                     onChange={(e) => setChartRange(Number(e.target.value))}
                   >
-                    <option value={0}>Tutto</option>
-                    <option value={30}>Ultimi 30g</option>
-                    <option value={90}>Ultimi 90g</option>
+                    <option value={0}>All Time</option>
+                    <option value={30}>Last 30d</option>
+                    <option value={90}>Last 90d</option>
                   </select>
                   <select
                     className="ms-select ms-select-sm"
                     value={chartMode}
                     onChange={(e) => setChartMode(e.target.value)}
                   >
-                    <option value="cumulative">Cumulativo</option>
-                    <option value="daily">Giornaliero</option>
+                    <option value="cumulative">Cumulative</option>
+                    <option value="daily">Daily</option>
                   </select>
                 </div>
               </div>
@@ -2290,22 +2290,22 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           </div>
 
           <div className="ms-panel">
-            <h3>Calendario sessioni ({history.length})</h3>
+            <h3>Session Calendar ({history.length})</h3>
             <SessionHistoryCalendar history={history} onDeleteRow={handleDeleteHistoryRow} />
           </div>
         </div>
       ) : activeTab === 'changelog' ? (
         <div className="ms-panel">
           <div className="ms-panel-header">
-            <h3>Registro Modifiche del Mazzo</h3>
+            <h3>Deck Changelog</h3>
             <span className="ms-muted">
-              Esporta la lista esatta del mazzo com&apos;era in ciascuna data di modifica.
+              Export the exact decklist as it was on each edit date.
             </span>
           </div>
 
           {groupedChangelog.length === 0 ? (
             <div className="ms-empty-state">
-              Nessuna modifica registrata finora. Aggiungi, rimuovi o modifica carte per popolare il registro.
+              No edits recorded yet. Add, remove, or modify cards to populate the changelog.
             </div>
           ) : (
             <div className="ms-changelog-list">
@@ -2324,14 +2324,14 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
                         className="ms-btn-ghost ms-btn-sm"
                         onClick={() => handleOpenExportForDay(grp.day)}
                       >
-                        Esporta lista
+                        Export List
                       </button>
                       <button
                         type="button"
                         className="ms-btn-ghost ms-btn-sm"
                         onClick={() => handleDeleteChangelogDay(grp.origIndices)}
                       >
-                        Elimina
+                        Delete
                       </button>
                     </div>
                   </div>
@@ -2353,7 +2353,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
       ) : (
         <div className={viewMode === 'list' ? 'ms-cards-tab-layout' : 'ms-cards-grid-full'}>
           <div className="ms-cards-main">
-            {/* Barra ricerca + Importa / Esporta + toggle Lista/Griglia */}
+            {/* Search bar + Import / Export + List/Grid toggle */}
             <div className="ms-panel ms-add-card-box">
               <div className="ms-cards-toolbar-row">
                 <input
@@ -2361,8 +2361,8 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
                   className="ms-input ms-search-input"
                   placeholder={
                     isCommanderFormat && commanderCi.length > 0
-                      ? `Cerca carta su Scryfall (solo identità ${commanderCi.join('')})...`
-                      : 'Cerca una carta su Scryfall da aggiungere al mazzo...'
+                      ? `Search card on Scryfall (identity ${commanderCi.join('')} only)...`
+                      : 'Search a card on Scryfall to add to the deck...'
                   }
                   value={cardSearch}
                   onChange={(e) => setCardSearch(e.target.value)}
@@ -2372,7 +2372,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
                   className="ms-btn-ghost ms-btn-sm"
                   onClick={() => setShowImportModal(true)}
                 >
-                  Importa
+                  Import
                 </button>
                 <button
                   type="button"
@@ -2380,7 +2380,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
                   onClick={handleOpenExportCurrent}
                   disabled={cards.length === 0}
                 >
-                  Esporta
+                  Export
                 </button>
                 <div className="ms-view-toggle">
                   <button
@@ -2388,19 +2388,19 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
                     className={`ms-view-btn ${viewMode === 'list' ? 'active' : ''}`}
                     onClick={() => setViewMode('list')}
                   >
-                    Lista
+                    List
                   </button>
                   <button
                     type="button"
                     className={`ms-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
                     onClick={() => setViewMode('grid')}
                   >
-                    Griglia
+                    Grid
                   </button>
                 </div>
               </div>
 
-              {searchingCards && <span className="ms-muted">Ricerca su Scryfall...</span>}
+              {searchingCards && <span className="ms-muted">Searching Scryfall...</span>}
 
               {searchResults.length > 0 && (
                 <div className="ms-search-visual-grid">
@@ -2437,7 +2437,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
 
             {groupedCards.length === 0 ? (
               <div className="ms-empty-state">
-                Questo mazzo non ha ancora carte. Usa la barra sopra per aggiungerle o importa una lista!
+                This deck has no cards yet. Use the bar above to add some or import a list!
               </div>
             ) : viewMode === 'list' ? (
               <div className="ms-decklist-masonry">
@@ -2446,22 +2446,22 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
                     <div className="ms-cat-header">
                       <div className="ms-cat-header-left">
                         <h4>{sec.category}</h4>
-                        {sec.category === 'Comandante' && (
+                        {sec.category === 'Commander' && (
                           <button
                             type="button"
                             className="ms-btn-ghost ms-btn-xs"
                             onClick={() => setShowCommanderPicker(true)}
                           >
-                            {sec.list.length > 0 ? 'Cambia / Partner' : '+ Imposta'}
+                            {sec.list.length > 0 ? 'Change / Partner' : '+ Set'}
                           </button>
                         )}
                       </div>
                       <span className="ms-count-pill">{sec.count}</span>
                     </div>
 
-                    {sec.list.length === 0 && sec.category === 'Comandante' ? (
+                    {sec.list.length === 0 && sec.category === 'Commander' ? (
                       <p className="ms-muted" style={{ fontSize: '0.84rem' }}>
-                        Nessun comandante impostato.
+                        No commander set.
                       </p>
                     ) : (
                       <div className="ms-cat-list">
@@ -2509,21 +2509,21 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
                     <div className="ms-cat-header">
                       <div className="ms-cat-header-left">
                         <h4>{sec.category}</h4>
-                        {sec.category === 'Comandante' && (
+                        {sec.category === 'Commander' && (
                           <button
                             type="button"
                             className="ms-btn-ghost ms-btn-xs"
                             onClick={() => setShowCommanderPicker(true)}
                           >
-                            {sec.list.length > 0 ? 'Cambia / Partner' : '+ Imposta'}
+                            {sec.list.length > 0 ? 'Change / Partner' : '+ Set'}
                           </button>
                         )}
                       </div>
                       <span className="ms-count-pill">{sec.count}</span>
                     </div>
 
-                    {sec.list.length === 0 && sec.category === 'Comandante' ? (
-                      <p className="ms-muted">Nessun comandante impostato.</p>
+                    {sec.list.length === 0 && sec.category === 'Commander' ? (
+                      <p className="ms-muted">No commander set.</p>
                     ) : (
                       <div className="ms-deck-visual-grid">
                         {sec.list.map((c, idx) => {
@@ -2575,7 +2575,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           {viewMode === 'list' && (
             <aside className="ms-card-hover-sidebar">
               <div className="ms-panel ms-hover-box">
-                <div className="ms-section-mini-label">Anteprima carta</div>
+                <div className="ms-section-mini-label">Card Preview</div>
                 {hoverCard ? (
                   <>
                     {toNormalImage(hoverCard.card_image_url || hoverCard.image_url) ? (
@@ -2597,13 +2597,13 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
                         <div className="ms-hover-type">{hoverCard.type_line}</div>
                       )}
                       <div className="ms-hover-price-row">
-                        <span className="ms-muted">Prezzo:</span>
+                        <span className="ms-muted">Price:</span>
                         <strong className="ms-price-green">
                           {hoverCard.is_proxy
                             ? 'Proxy'
                             : typeof hoverCard.price_eur === 'number'
                             ? `€ ${hoverCard.price_eur.toFixed(2)}`
-                            : 'N/D'}
+                            : 'N/A'}
                         </strong>
                       </div>
                       {hoverCard.oracle_text && (
@@ -2613,7 +2613,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
                   </>
                 ) : (
                   <div className="ms-hover-placeholder">
-                    Passa il mouse su una carta della lista per vederla qui.
+                    Hover over a card in the list to preview it here.
                   </div>
                 )}
               </div>

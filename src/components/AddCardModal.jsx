@@ -25,7 +25,7 @@ export default function AddCardModal({ userId, onClose, onSaved }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // 1. Ricerca nomi su Scryfall (debounce 300ms)
+  // 1. Search card names on Scryfall (300ms debounce)
   useEffect(() => {
     const q = searchText.trim();
     if (q.length < 2) {
@@ -71,7 +71,7 @@ export default function AddCardModal({ userId, onClose, onSaved }) {
     };
   }, [searchText]);
 
-  // 2. Carica tutte le stampe della carta selezionata
+  // 2. Load all printings for the selected card
   useEffect(() => {
     if (!selectedName) {
       setPrints([]);
@@ -115,7 +115,7 @@ export default function AddCardModal({ userId, onClose, onSaved }) {
     };
   }, [selectedName]);
 
-  // Adegua il flag Foil alle finiture disponibili per quella stampa
+  // Adjust Foil flag based on available finishes for that printing
   useEffect(() => {
     if (!selectedPrint) return;
     const finishes = selectedPrint.finishes || [];
@@ -172,7 +172,7 @@ export default function AddCardModal({ userId, onClose, onSaved }) {
       onSaved?.();
       onClose();
     } catch (err) {
-      setError(err.message || "Errore durante il salvataggio.");
+      setError(err.message || "Error while saving.");
     } finally {
       setSaving(false);
     }
@@ -186,8 +186,8 @@ export default function AddCardModal({ userId, onClose, onSaved }) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-box modal-add-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>Aggiungi carta alla collezione</h3>
-          <button type="button" className="modal-close-inline" onClick={onClose} title="Chiudi">
+          <h3>Add Card to Collection</h3>
+          <button type="button" className="modal-close-inline" onClick={onClose} title="Close">
             <X size={18} />
           </button>
         </div>
@@ -195,20 +195,20 @@ export default function AddCardModal({ userId, onClose, onSaved }) {
         <input
           className="input"
           autoFocus
-          placeholder="Digita il nome della carta (es. Sol Ring, Rhystic Study, Lightning Bolt)..."
+          placeholder="Type a card name (e.g. Sol Ring, Rhystic Study, Lightning Bolt)..."
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
         />
 
         <div className="add-card-grid">
-          {/* Colonna 1: Risultati carte */}
+          {/* Column 1: Card results */}
           <div className="add-col">
-            <div className="add-col-title">1. Seleziona Carta</div>
+            <div className="add-col-title">1. Select Card</div>
             <div className="picker-list">
               {loadingNames ? (
-                <div className="picker-empty">Ricerca su Scryfall...</div>
+                <div className="picker-empty">Searching Scryfall...</div>
               ) : names.length === 0 ? (
-                <div className="picker-empty">Digita almeno 2 caratteri</div>
+                <div className="picker-empty">Type at least 2 characters</div>
               ) : (
                 names.map((n) => (
                   <button
@@ -224,21 +224,21 @@ export default function AddCardModal({ userId, onClose, onSaved }) {
             </div>
           </div>
 
-          {/* Colonna 2: Stampe / Espansioni */}
+          {/* Column 2: Printings / Sets */}
           <div className="add-col">
-            <div className="add-col-title">2. Espansione / Stampa</div>
+            <div className="add-col-title">2. Set / Printing</div>
             <input
               className="input"
               style={{ padding: "7px 10px", fontSize: "0.85rem" }}
-              placeholder="Filtra set o codice (es. CMM, BLB)..."
+              placeholder="Filter set or code (e.g. CMM, BLB)..."
               value={setFilter}
               onChange={(e) => setSetFilter(e.target.value)}
             />
             <div className="picker-list">
               {loadingPrints ? (
-                <div className="picker-empty">Caricamento espansioni...</div>
+                <div className="picker-empty">Loading sets...</div>
               ) : filteredPrints.length === 0 ? (
-                <div className="picker-empty">Nessuna stampa trovata</div>
+                <div className="picker-empty">No printings found</div>
               ) : (
                 filteredPrints.map((p) => {
                   const scode = String(p.set || "").toUpperCase();
@@ -258,14 +258,14 @@ export default function AddCardModal({ userId, onClose, onSaved }) {
             </div>
           </div>
 
-          {/* Colonna 3: Anteprima + Opzioni */}
+          {/* Column 3: Preview + Options */}
           <div className="add-col add-preview-col">
             <div className={`detail-art-box ${isFoil ? "foil-sheen" : ""}`} style={{ maxWidth: 210, margin: "0 auto" }}>
               {previewImg ? (
                 <img src={previewImg} alt={selectedPrint?.name || ""} />
               ) : (
                 <div className="picker-empty" style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  Nessuna stampa selezionata
+                  No printing selected
                 </div>
               )}
               {isFoil && previewImg && <span className="foil-badge">FOIL</span>}
@@ -284,7 +284,7 @@ export default function AddCardModal({ userId, onClose, onSaved }) {
               </label>
 
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>Qtà:</span>
+                <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>Qty:</span>
                 <button type="button" className="qty-btn" onClick={() => setQty((q) => Math.max(1, q - 1))}>−</button>
                 <strong style={{ minWidth: 24, textAlign: "center" }}>{qty}</strong>
                 <button type="button" className="qty-btn" onClick={() => setQty((q) => q + 1)}>+</button>
@@ -296,14 +296,14 @@ export default function AddCardModal({ userId, onClose, onSaved }) {
         {error && <p className="status-msg err">{error}</p>}
 
         <div className="modal-footer">
-          <button type="button" className="btn" onClick={onClose} disabled={saving}>Annulla</button>
+          <button type="button" className="btn" onClick={onClose} disabled={saving}>Cancel</button>
           <button
             type="button"
             className="btn primary"
             disabled={!selectedPrint || saving}
             onClick={handleConfirm}
           >
-            {saving ? "Salvataggio..." : "+ Aggiungi alla collezione"}
+            {saving ? "Saving..." : "+ Add to Collection"}
           </button>
         </div>
       </div>

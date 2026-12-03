@@ -10,7 +10,7 @@ export default function SelectCardBgModal({ deck, onClose, onSave }) {
   );
   const [saving, setSaving] = useState(false);
 
-  // Estrae eventuali carte già presenti nel mazzo (da cards_json) come suggerimenti iniziali
+  // Extract any cards already in the deck (from cards_json) as initial suggestions
   const deckCards = React.useMemo(() => {
     if (!Array.isArray(deck.cards_json)) return [];
     const seen = new Set();
@@ -101,23 +101,23 @@ export default function SelectCardBgModal({ deck, onClose, onSave }) {
       <div className="ms-modal ms-bg-modal" onClick={(e) => e.stopPropagation()}>
         <div className="ms-modal-header">
           <div>
-            <h3>Sfondo mazzo — {deck.name}</h3>
+            <h3>Deck Background — {deck.name}</h3>
             <p className="ms-muted">
-              Scegli una carta del mazzo o cercane una su Scryfall e regola l&apos;inquadratura.
+              Choose a card from the deck or search one on Scryfall and adjust the framing.
             </p>
           </div>
-          <button className="ms-icon-btn" onClick={onClose} aria-label="Chiudi">
+          <button className="ms-icon-btn" onClick={onClose} aria-label="Close">
             ✕
           </button>
         </div>
 
-        {/* Anteprima live identica alla card */}
+        {/* Live preview matching the deck card */}
         <div className="ms-bg-preview-wrapper">
           <div className="ms-deck-card ms-deck-card-preview">
             {selectedUrl && (
               <img
                 src={selectedUrl}
-                alt="Anteprima sfondo"
+                alt="Background preview"
                 className="ms-deck-card-bg"
                 style={{ objectPosition: `center ${Math.round(offsetY * 100)}%` }}
               />
@@ -125,13 +125,13 @@ export default function SelectCardBgModal({ deck, onClose, onSave }) {
             <div className="ms-deck-card-gradient" />
             <div className="ms-deck-card-content">
               <div className="ms-deck-card-title">{deck.name}</div>
-              <span className="ms-format-badge">{deck.deck_type || 'Altro'}</span>
+              <span className="ms-format-badge">{deck.deck_type || 'Other'}</span>
             </div>
           </div>
 
           <div className="ms-slider-row">
             <label htmlFor="bg-offset-slider">
-              Inquadratura verticale ({Math.round(offsetY * 100)}%)
+              Vertical framing ({Math.round(offsetY * 100)}%)
             </label>
             <input
               id="bg-offset-slider"
@@ -149,25 +149,25 @@ export default function SelectCardBgModal({ deck, onClose, onSave }) {
                 className="ms-btn-ghost ms-btn-sm"
                 onClick={() => setSelectedUrl('')}
               >
-                Rimuovi sfondo
+                Remove background
               </button>
             )}
           </div>
         </div>
 
-        {/* Ricerca Scryfall */}
+        {/* Scryfall search */}
         <div className="ms-search-box">
           <input
             type="text"
             className="ms-input"
-            placeholder="Cerca qualsiasi carta su Scryfall (es. Sol Ring, Atraxa...)"
+            placeholder="Search any card on Scryfall (e.g. Sol Ring, Atraxa...)"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          {loading && <span className="ms-muted">Ricerca in corso...</span>}
+          {loading && <span className="ms-muted">Searching...</span>}
         </div>
 
-        {/* Risultati Scryfall */}
+        {/* Scryfall results */}
         {results.length > 0 && (
           <div className="ms-art-grid">
             {results.map((item) => (
@@ -185,10 +185,10 @@ export default function SelectCardBgModal({ deck, onClose, onSave }) {
           </div>
         )}
 
-        {/* Carte già presenti nel mazzo (visibili quando non si sta cercando) */}
+        {/* Cards already in the deck (shown when not searching) */}
         {results.length === 0 && deckCards.length > 0 && (
           <div className="ms-deck-cards-picker">
-            <div className="ms-section-mini-label">Carte nel mazzo</div>
+            <div className="ms-section-mini-label">Cards in deck</div>
             <div className="ms-chips-wrap">
               {deckCards.slice(0, 30).map((c) => (
                 <button
@@ -207,7 +207,7 @@ export default function SelectCardBgModal({ deck, onClose, onSave }) {
 
         <div className="ms-modal-footer">
           <button type="button" className="ms-btn-ghost" onClick={onClose}>
-            Annulla
+            Cancel
           </button>
           <button
             type="button"
@@ -215,7 +215,7 @@ export default function SelectCardBgModal({ deck, onClose, onSave }) {
             onClick={handleConfirm}
             disabled={saving}
           >
-            {saving ? 'Salvataggio...' : 'Salva sfondo'}
+            {saving ? 'Saving...' : 'Save Background'}
           </button>
         </div>
       </div>

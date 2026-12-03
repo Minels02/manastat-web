@@ -10,11 +10,11 @@ export default function LoginPage() {
   async function handleLogin(e) {
     e.preventDefault();
     if (!email.trim() || !password) {
-      setStatus({ text: "Inserisci email e password.", type: "err" });
+      setStatus({ text: "Please enter your email and password.", type: "err" });
       return;
     }
     setLoading(true);
-    setStatus({ text: "Accesso in corso...", type: "" });
+    setStatus({ text: "Signing in...", type: "" });
     const { error } = await supabase.auth.signInWithPassword({
       email: email.trim().toLowerCase(),
       password,
@@ -27,11 +27,11 @@ export default function LoginPage() {
 
   async function handleSignUp() {
     if (!email.trim() || password.length < 6) {
-      setStatus({ text: "Inserisci email e una password di almeno 6 caratteri.", type: "err" });
+      setStatus({ text: "Please enter an email and a password of at least 6 characters.", type: "err" });
       return;
     }
     setLoading(true);
-    setStatus({ text: "Creazione account...", type: "" });
+    setStatus({ text: "Creating account...", type: "" });
     const { error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
       password,
@@ -40,7 +40,7 @@ export default function LoginPage() {
     if (error) {
       setStatus({ text: error.message, type: "err" });
     } else {
-      setStatus({ text: "Account creato! Controlla l'email per confermare.", type: "ok" });
+      setStatus({ text: "Account created! Check your email to confirm.", type: "ok" });
     }
   }
 
@@ -52,7 +52,7 @@ export default function LoginPage() {
           <h2 style={{ fontSize: "1.4rem" }}>ManaStat</h2>
         </div>
         <p style={{ color: "var(--muted)", fontSize: "0.9rem" }}>
-          Accedi con il tuo account ManaStat per gestire mazzi, collezione e statistiche.
+          Sign in with your ManaStat account to manage your decks, collection, and stats.
         </p>
 
         <input
@@ -73,10 +73,10 @@ export default function LoginPage() {
         />
 
         <button className="btn primary" type="submit" disabled={loading}>
-          {loading ? "Attendi..." : "Accedi"}
+          {loading ? "Please wait..." : "Sign In"}
         </button>
         <button className="btn" type="button" onClick={handleSignUp} disabled={loading}>
-          Registrati
+          Sign Up
         </button>
 
         {status.text && <p className={`status-msg ${status.type}`}>{status.text}</p>}

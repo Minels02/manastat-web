@@ -9,17 +9,17 @@ import {
 } from "lucide-react";
 
 const NAV_ITEMS = [
-  { id: "decks", label: "Mazzi", icon: Layers },
-  { id: "groups", label: "Gruppi", icon: Users },
-  { id: "collection", label: "Collezione", icon: Library },
-  { id: "search", label: "Esplora", icon: Search },
-  { id: "profile", label: "Profilo", icon: User },
+  { id: "decks", label: "Decks", icon: Layers },
+  { id: "groups", label: "Groups", icon: Users },
+  { id: "collection", label: "Collection", icon: Library },
+  { id: "search", label: "Explore", icon: Search },
+  { id: "profile", label: "Profile", icon: User },
 ];
 
 export default function Layout({ activeTab, onChangeTab, userEmail, onLogout, children }) {
   return (
     <div className="app-shell">
-      {/* Sidebar Desktop */}
+      {/* Desktop Sidebar */}
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-dot" />
@@ -44,15 +44,15 @@ export default function Layout({ activeTab, onChangeTab, userEmail, onLogout, ch
           <div className="user-pill" title={userEmail}>{userEmail}</div>
           <button type="button" className="btn danger" onClick={onLogout}>
             <LogOut size={16} />
-            <span>Esci</span>
+            <span>Logout</span>
           </button>
         </div>
       </aside>
 
-      {/* Contenuto principale */}
+      {/* Main Content */}
       <main className="main-content">{children}</main>
 
-      {/* Barra inferiore Mobile */}
+      {/* Mobile Bottom Bar */}
       <nav className="bottom-nav">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
           <button

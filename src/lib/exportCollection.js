@@ -1,8 +1,8 @@
 function sanitizeFilename(name) {
-  return String(name || "collezione")
+  return String(name || "collection")
     .trim()
     .replace(/[^a-zA-Z0-9_\-]+/g, "_")
-    .replace(/^_+|_+$/g, "") || "collezione";
+    .replace(/^_+|_+$/g, "") || "collection";
 }
 
 function csvEscape(val) {
@@ -72,12 +72,12 @@ function triggerDownload(content, filename, mimeType) {
   URL.revokeObjectURL(url);
 }
 
-export function downloadCollectionTxt(items, baseName = "collezione") {
+export function downloadCollectionTxt(items, baseName = "collection") {
   const txt = buildExportText(items);
   triggerDownload(txt, `${sanitizeFilename(baseName)}.txt`, "text/plain;charset=utf-8");
 }
 
-export function downloadCollectionCsv(items, baseName = "collezione") {
+export function downloadCollectionCsv(items, baseName = "collection") {
   const csv = buildExportCsv(items);
   triggerDownload(csv, `${sanitizeFilename(baseName)}.csv`, "text/csv;charset=utf-8");
 }

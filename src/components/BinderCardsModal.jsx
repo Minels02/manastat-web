@@ -54,7 +54,7 @@ export default function BinderCardsModal({
     <div className="modal-backdrop" onClick={() => !saving && onClose()}>
       <div className="modal-box modal-import" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>Carte nel binder: {binder.name}</h3>
+          <h3>Cards in binder: {binder.name}</h3>
           <button type="button" className="modal-close-inline" onClick={() => !saving && onClose()}>
             <X size={18} />
           </button>
@@ -63,18 +63,18 @@ export default function BinderCardsModal({
         <input
           className="input"
           autoFocus
-          placeholder="Cerca carte nella tua collezione..."
+          placeholder="Search cards in your collection..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
 
         <div style={{ fontSize: "0.84rem", color: "var(--muted)" }}>
-          Selezionate: <strong>{selected.size}</strong> stampe
+          Selected: <strong>{selected.size}</strong> printings
         </div>
 
         <div className="binder-picker-list">
           {filtered.length === 0 ? (
-            <div className="picker-empty">Nessuna carta trovata.</div>
+            <div className="picker-empty">No cards found.</div>
           ) : (
             filtered.map((it) => {
               const checked = selected.has(it.id);
@@ -98,9 +98,9 @@ export default function BinderCardsModal({
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn" onClick={onClose} disabled={saving}>Annulla</button>
+          <button type="button" className="btn" onClick={onClose} disabled={saving}>Cancel</button>
           <button type="button" className="btn primary" onClick={handleConfirm} disabled={saving}>
-            {saving ? "Salvataggio..." : "Salva nel Binder"}
+            {saving ? "Saving..." : "Save to Binder"}
           </button>
         </div>
       </div>

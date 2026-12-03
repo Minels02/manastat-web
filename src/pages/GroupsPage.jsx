@@ -29,10 +29,10 @@ import GroupDecksModal from "../components/GroupDecksModal";
 import GroupInviteModal from "../components/GroupInviteModal";
 
 function formatDayKey(iso) {
-  if (!iso) return "Data sconosciuta";
+  if (!iso) return "Unknown date";
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "Data sconosciuta";
-  return d.toLocaleDateString("it-IT", {
+  if (Number.isNaN(d.getTime())) return "Unknown date";
+  return d.toLocaleDateString("en-US", {
     weekday: "long",
     day: "2-digit",
     month: "long",
@@ -44,7 +44,7 @@ function formatShortDate(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return d.toLocaleDateString("en-US", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 function AvatarBadge({ name, url, size = 30 }) {
@@ -67,13 +67,13 @@ function AvatarBadge({ name, url, size = 30 }) {
 }
 
 export default function GroupsPage({ userId }) {
-  // ---- STATO LISTA GRUPPI ----
+  // ---- GROUPS LIST STATE ----
   const [groups, setGroups] = useState([]);
   const [invitations, setInvitations] = useState([]);
   const [loadingGroups, setLoadingGroups] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 
-  // ---- STATO DASHBOARD GRUPPO SELEZIONATO ----
+  // ---- SELECTED GROUP DASHBOARD STATE ----
   const [selectedGroupId, setSelectedGroupId] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState("leaderboards"); // leaderboards | history | h2h | members
@@ -83,14 +83,14 @@ export default function GroupsPage({ userId }) {
   const [matches, setMatches] = useState([]);
   const [pendingInvites, setPendingInvites] = useState([]);
 
-  // Filtri e modali interni
+  // Filters & internal modals
   const [playerCountFilter, setPlayerCountFilter] = useState("ALL");
   const [h2hPlayerId, setH2hPlayerId] = useState("");
   const [showNewMatch, setShowNewMatch] = useState(false);
   const [showGroupDecks, setShowGroupDecks] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
 
-  // ---- CARICAMENTO LISTA GRUPPI + INVITI ----
+  // ---- LOAD GROUPS LIST + INVITATIONS ----
   const loadMyGroups = useCallback(async () => {
     if (!userId) return;
     setLoadingGroups(true);
@@ -104,7 +104,7 @@ export default function GroupsPage({ userId }) {
           .eq("status", "pending"),
       ]);
 
-      // Inviti ricevuti
+      // Received invitations
       const rawInvs = invRows || [];
       if (rawInvs.length > 0) {
         const invGroupIds = [...new Set(rawInvs.map((r) => r.group_id))];
@@ -118,8 +118,8 @@ export default function GroupsPage({ userId }) {
         setInvitations(
           rawInvs.map((inv) => ({
             ...inv,
-            groupName: gMap.get(inv.group_id) || "Gruppo",
-            inviterName: pMap.get(inv.inviter_id) || "Giocatore",
+            groupName: gMap.get(inv.group_id) || "Group",
+            inviterName: pMap.get(inv.inviter_id) || "Player",
           }))
         );
       } else {
@@ -171,7 +171,7 @@ export default function GroupsPage({ userId }) {
     loadMyGroups();
   }, [loadMyGroups]);
 
-  // ---- CARICAMENTO DETTAGLIO SINGOLO GRUPPO ----
+  // ---- LOAD SINGLE GROUP DETAIL ----
   const loadGroupDetail = useCallback(async (gid) => {
     if (!gid) return;
     setDetailLoading(true);
@@ -210,7 +210,7 @@ export default function GroupsPage({ userId }) {
         mpRows = data || [];
       }
 
-      // Raccoglie tutti gli user_id coinvolti per risolvere i profili
+      // Collect all involved user_ids to resolve profiles
       const allUids = new Set();
       (memRows || []).forEach((r) => r.user_id && allUids.add(r.user_id));
       mpRows.forEach((r) => r.user_id && allUids.add(r.user_id));
@@ -262,7 +262,7 @@ export default function GroupsPage({ userId }) {
           ...mp,
           nickname: (p?.nickname || "").trim() || String(mp.user_id || "").slice(0, 6),
           avatar_url: p?.avatar_url || "",
-          deckName: dk?.name || "Mazzo",
+          deckName: dk?.name || "Deck",
         });
       }
 
@@ -301,9 +301,9 @@ export default function GroupsPage({ userId }) {
     if (selectedGroupId) loadGroupDetail(selectedGroupId);
   }, [selectedGroupId, loadGroupDetail]);
 
-  // ---- AZIONI LISTA GRUPPI ----
+  // ---- GROUPS LIST ACTIONS ----
   async function handleCreateGroup() {
-    const name = window.prompt("Nome del nuovo gruppo:");
+    const name = window.prompt("New group name:");
     if (!name || !name.trim()) return;
     const clean = name.trim();
     const { data: gRow, error } = await supabase
@@ -312,7 +312,7 @@ export default function GroupsPage({ userId }) {
       .select("id")
       .single();
     if (error) {
-      window.alert(`Errore creazione gruppo: ${error.message}`);
+      window.alert(`Error creating group: ${error.message}`);
       return;
     }
     await supabase
@@ -322,7 +322,7 @@ export default function GroupsPage({ userId }) {
   }
 
   async function handleRenameGroup(g) {
-    const next = window.prompt("Nuovo nome del gruppo:", g.name);
+    const next = window.prompt("New group name:", g.name);
     if (!next || !next.trim() || next.trim() === g.name) return;
     const { error } = await supabase
       .from("groups")
@@ -335,13 +335,13 @@ export default function GroupsPage({ userId }) {
   async function handleLeaveOrDeleteGroup(g) {
     const isLast = g.membersCount <= 1;
     const msg = isLast
-      ? `Vuoi eliminare definitivamente il gruppo "${g.name}"?`
-      : `Vuoi uscire dal gruppo "${g.name}"?\nLe tue partite e statistiche resteranno salvate se deciderai di rientrare.`;
+      ? `Permanently delete the group "${g.name}"?`
+      : `Leave the group "${g.name}"?\nYour matches and stats will remain saved if you decide to rejoin.`;
     if (!window.confirm(msg)) return;
 
     const { error } = await supabase.rpc("leave_group_safe", { p_group_id: g.id });
     if (error) {
-      window.alert(`Errore: ${error.message}`);
+      window.alert(`Error: ${error.message}`);
       return;
     }
     loadMyGroups();
@@ -353,7 +353,7 @@ export default function GroupsPage({ userId }) {
         .from("group_members")
         .upsert({ group_id: inv.group_id, user_id: userId }, { onConflict: "group_id,user_id" });
       if (joinErr) {
-        window.alert(`Errore ingresso nel gruppo: ${joinErr.message}`);
+        window.alert(`Error joining group: ${joinErr.message}`);
         return;
       }
       await supabase.from("group_invitations").update({ status: "accepted" }).eq("id", inv.id);
@@ -363,9 +363,9 @@ export default function GroupsPage({ userId }) {
     loadMyGroups();
   }
 
-  // ---- AZIONI DASHBOARD GRUPPO ----
+  // ---- GROUP DASHBOARD ACTIONS ----
   async function handleDeleteMatch(matchId) {
-    if (!window.confirm("Eliminare questa partita dallo storico del gruppo?")) return;
+    if (!window.confirm("Delete this match from the group history?")) return;
     await supabase.from("match_players").delete().eq("match_id", matchId);
     const { error } = await supabase.from("matches").delete().eq("id", matchId);
     if (error) {
@@ -376,7 +376,7 @@ export default function GroupsPage({ userId }) {
   }
 
   async function handleRemoveMember(targetMember) {
-    if (!window.confirm(`Rimuovere ${targetMember.nickname} dal gruppo?`)) return;
+    if (!window.confirm(`Remove ${targetMember.nickname} from the group?`)) return;
     const { error } = await supabase
       .from("group_members")
       .delete()
@@ -391,7 +391,7 @@ export default function GroupsPage({ userId }) {
     loadGroupDetail(selectedGroupId);
   }
 
-  // ---- STATISTICHE CALCOLATE PER IL GRUPPO ----
+  // ---- COMPUTED GROUP STATS ----
   const groupStats = useMemo(() => {
     const pMap = new Map();
     const dMap = new Map();
@@ -430,7 +430,7 @@ export default function GroupsPage({ userId }) {
             const ownerName = memberById.get(ownerId)?.nickname || pl.nickname;
             dMap.set(pl.group_deck_id, {
               id: pl.group_deck_id,
-              name: dk?.name || pl.deckName || "Mazzo",
+              name: dk?.name || pl.deckName || "Deck",
               ownerName,
               archived: Boolean(dk?.archived_at),
               matches: 0,
@@ -463,7 +463,7 @@ export default function GroupsPage({ userId }) {
     };
   }, [members, groupDecks, matches]);
 
-  // Storico raggruppato per giorno
+  // Match history grouped by day
   const matchesByDay = useMemo(() => {
     const filtered = matches.filter((m) => {
       if (playerCountFilter === "ALL") return true;
@@ -478,7 +478,7 @@ export default function GroupsPage({ userId }) {
     return Array.from(groupsMap.entries());
   }, [matches, playerCountFilter]);
 
-  // Testa a Testa (H2H) per il giocatore selezionato
+  // Head-to-Head (H2H) for selected player
   const h2hRows = useMemo(() => {
     if (!h2hPlayerId) return [];
     const oppMap = new Map();
@@ -508,7 +508,7 @@ export default function GroupsPage({ userId }) {
       .sort((a, b) => b.together - a.together);
   }, [matches, h2hPlayerId]);
 
-  // Andamento winrate cumulativo nel tempo per il giocatore selezionato in H2H
+  // Cumulative winrate trend over time for the selected H2H player
   const h2hTrendData = useMemo(() => {
     if (!h2hPlayerId) return [];
     const byDay = new Map();
@@ -531,7 +531,7 @@ export default function GroupsPage({ userId }) {
         cumGames += stats.games;
         cumWins += stats.wins;
         return {
-          date: day.slice(5).split("-").reverse().join("/"), // GG/MM
+          date: day.slice(5).replace("-", "/"), // MM/DD
           winrate: Number(((cumWins / cumGames) * 100).toFixed(1)),
           games: cumGames,
           wins: cumWins,
@@ -555,38 +555,38 @@ export default function GroupsPage({ userId }) {
   );
 
   // =========================================================================
-  // RENDER 1: LISTA GRUPPI
+  // RENDER 1: GROUPS LIST
   // =========================================================================
   if (!selectedGroupId) {
     return (
       <div>
         <div className="toolbar-row" style={{ justifyContent: "space-between", marginBottom: 16 }}>
-          <h2 style={{ fontSize: "1.45rem" }}>Gruppi e Partite</h2>
+          <h2 style={{ fontSize: "1.45rem" }}>Groups &amp; Matches</h2>
           <button type="button" className="btn primary" onClick={handleCreateGroup}>
-            <Plus size={16} /> Nuovo Gruppo
+            <Plus size={16} /> New Group
           </button>
         </div>
 
         <div className="kpi-grid" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
           <div className="kpi-box">
-            <div className="kpi-label">Gruppi Attivi</div>
+            <div className="kpi-label">Active Groups</div>
             <div className="kpi-val">{groups.length}</div>
           </div>
           <div className="kpi-box">
-            <div className="kpi-label">Partite Totali</div>
+            <div className="kpi-label">Total Matches</div>
             <div className="kpi-val">{totalMatchesAllGroups}</div>
           </div>
           <div className="kpi-box">
-            <div className="kpi-label">Gruppi Creati da Te</div>
+            <div className="kpi-label">Groups Created by You</div>
             <div className="kpi-val">{ownedGroupsCount}</div>
           </div>
         </div>
 
-        {/* Inviti ricevuti */}
+        {/* Received invitations */}
         {invitations.length > 0 && (
           <div className="invites-banner">
             <div style={{ fontWeight: 700, fontSize: "0.92rem", color: "#93c5fd", marginBottom: 8 }}>
-              Inviti ai gruppi ricevuti ({invitations.length})
+              Group invitations received ({invitations.length})
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {invitations.map((inv) => (
@@ -594,7 +594,7 @@ export default function GroupsPage({ userId }) {
                   <div>
                     <strong>{inv.groupName}</strong>
                     <span style={{ color: "var(--muted)", fontSize: "0.84rem", marginLeft: 8 }}>
-                      invitato da {inv.inviterName}
+                      invited by {inv.inviterName}
                     </span>
                   </div>
                   <div style={{ display: "flex", gap: 8 }}>
@@ -603,14 +603,14 @@ export default function GroupsPage({ userId }) {
                       className="btn primary btn-compact"
                       onClick={() => handleRespondInvite(inv, true)}
                     >
-                      <Check size={14} /> Accetta
+                      <Check size={14} /> Accept
                     </button>
                     <button
                       type="button"
                       className="btn btn-compact"
                       onClick={() => handleRespondInvite(inv, false)}
                     >
-                      <X size={14} /> Rifiuta
+                      <X size={14} /> Decline
                     </button>
                   </div>
                 </div>
@@ -622,19 +622,19 @@ export default function GroupsPage({ userId }) {
         <div className="toolbar-row">
           <input
             className="input"
-            placeholder="Cerca gruppo..."
+            placeholder="Search group..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
 
         {loadingGroups ? (
-          <p style={{ color: "var(--muted)" }}>Caricamento gruppi...</p>
+          <p style={{ color: "var(--muted)" }}>Loading groups...</p>
         ) : filteredGroups.length === 0 ? (
           <div className="card-panel" style={{ color: "var(--muted)" }}>
             {groups.length === 0
-              ? "Non fai ancora parte di nessun gruppo. Clicca su '+ Nuovo Gruppo' per crearne uno."
-              : "Nessun gruppo corrisponde alla ricerca."}
+              ? "You're not part of any group yet. Click '+ New Group' to create one."
+              : "No groups match your search."}
           </div>
         ) : (
           <div className="groups-cards-grid">
@@ -649,14 +649,14 @@ export default function GroupsPage({ userId }) {
               >
                 <div className="folder-btn-top">
                   <span className={`role-pill ${g.isOwner ? "owner" : ""}`}>
-                    {g.isOwner ? "Proprietario" : "Membro"}
+                    {g.isOwner ? "Owner" : "Member"}
                   </span>
                   <div style={{ display: "flex", gap: 6 }} onClick={(e) => e.stopPropagation()}>
                     {g.isOwner && (
                       <button
                         type="button"
                         className="qty-btn"
-                        title="Rinomina gruppo"
+                        title="Rename group"
                         onClick={() => handleRenameGroup(g)}
                       >
                         <Pencil size={13} />
@@ -669,7 +669,7 @@ export default function GroupsPage({ userId }) {
                       onClick={() => handleLeaveOrDeleteGroup(g)}
                     >
                       {g.membersCount <= 1 ? <Trash2 size={13} /> : <LogOut size={13} />}
-                      <span>{g.membersCount <= 1 ? "Elimina" : "Esci"}</span>
+                      <span>{g.membersCount <= 1 ? "Delete" : "Leave"}</span>
                     </button>
                   </div>
                 </div>
@@ -677,9 +677,9 @@ export default function GroupsPage({ userId }) {
                 <div className="group-grid-title">{g.name}</div>
 
                 <div className="folder-btn-sub">
-                  {g.membersCount === 1 ? "1 membro" : `${g.membersCount} membri`} ·{" "}
-                  {g.matchesCount === 1 ? "1 partita" : `${g.matchesCount} partite`}
-                  {g.lastMatch ? ` · Ultima: ${formatShortDate(g.lastMatch)}` : ""}
+                  {g.membersCount === 1 ? "1 member" : `${g.membersCount} members`} ·{" "}
+                  {g.matchesCount === 1 ? "1 match" : `${g.matchesCount} matches`}
+                  {g.lastMatch ? ` · Last: ${formatShortDate(g.lastMatch)}` : ""}
                 </div>
               </div>
             ))}
@@ -690,14 +690,14 @@ export default function GroupsPage({ userId }) {
   }
 
   // =========================================================================
-  // RENDER 2: DASHBOARD DEL GRUPPO
+  // RENDER 2: GROUP DASHBOARD
   // =========================================================================
   const isOwner = String(groupInfo?.owner_id || "") === String(userId);
   const memberIdsSet = new Set(members.map((m) => m.user_id));
 
   return (
     <div>
-      {/* Header Gruppo */}
+      {/* Group Header */}
       <div className="toolbar-row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <button
@@ -708,41 +708,41 @@ export default function GroupsPage({ userId }) {
               loadMyGroups();
             }}
           >
-            <ArrowLeft size={16} /> Gruppi
+            <ArrowLeft size={16} /> Groups
           </button>
           <div>
-            <h2 style={{ fontSize: "1.4rem", lineHeight: 1.2 }}>{groupInfo?.name || "Gruppo"}</h2>
+            <h2 style={{ fontSize: "1.4rem", lineHeight: 1.2 }}>{groupInfo?.name || "Group"}</h2>
             <div style={{ color: "var(--muted)", fontSize: "0.84rem", marginTop: 2 }}>
-              {members.length > 0 ? members.map((m) => m.nickname).join("  •  ") : "Caricamento membri..."}
+              {members.length > 0 ? members.map((m) => m.nickname).join("  •  ") : "Loading members..."}
             </div>
           </div>
         </div>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button type="button" className="btn" onClick={() => setShowGroupDecks(true)}>
-            <Layers size={15} /> I Miei Mazzi
+            <Layers size={15} /> My Decks
           </button>
           <button type="button" className="btn" onClick={() => setShowInviteModal(true)}>
-            <UserPlus size={15} /> Invita Membro
+            <UserPlus size={15} /> Invite Member
           </button>
           <button type="button" className="btn primary" onClick={() => setShowNewMatch(true)}>
-            <Plus size={16} /> Nuova Partita
+            <Plus size={16} /> New Match
           </button>
         </div>
       </div>
 
-      {/* 4 KPI */}
+      {/* 4 KPIs */}
       <div className="kpi-grid">
         <div className="kpi-box">
-          <div className="kpi-label">Partite Giocate</div>
+          <div className="kpi-label">Matches Played</div>
           <div className="kpi-val">{matches.length}</div>
         </div>
         <div className="kpi-box">
-          <div className="kpi-label">Membri</div>
+          <div className="kpi-label">Members</div>
           <div className="kpi-val">{members.length}</div>
         </div>
         <div className="kpi-box">
-          <div className="kpi-label">Top Giocatore</div>
+          <div className="kpi-label">Top Player</div>
           <div className="kpi-val" style={{ fontSize: "1.15rem" }}>
             {groupStats.topPlayer
               ? `${groupStats.topPlayer.nickname} (${groupStats.topPlayer.wr.toFixed(0)}%)`
@@ -750,7 +750,7 @@ export default function GroupsPage({ userId }) {
           </div>
         </div>
         <div className="kpi-box">
-          <div className="kpi-label">Mazzo più Vincente</div>
+          <div className="kpi-label">Top Deck</div>
           <div className="kpi-val" style={{ fontSize: "1.15rem", color: "#7ee787" }}>
             {groupStats.topDeck
               ? `${groupStats.topDeck.name} (${groupStats.topDeck.wins}W)`
@@ -759,7 +759,7 @@ export default function GroupsPage({ userId }) {
         </div>
       </div>
 
-      {/* Sotto-tab */}
+      {/* Sub-tabs */}
       <div className="toolbar-row" style={{ marginBottom: 16 }}>
         <div className="seg-toggle">
           <button
@@ -767,41 +767,41 @@ export default function GroupsPage({ userId }) {
             className={`seg-btn ${activeSubTab === "leaderboards" ? "active" : ""}`}
             onClick={() => setActiveSubTab("leaderboards")}
           >
-            <Trophy size={14} /> Classifiche
+            <Trophy size={14} /> Leaderboards
           </button>
           <button
             type="button"
             className={`seg-btn ${activeSubTab === "history" ? "active" : ""}`}
             onClick={() => setActiveSubTab("history")}
           >
-            Storico Partite ({matches.length})
+            Match History ({matches.length})
           </button>
           <button
             type="button"
             className={`seg-btn ${activeSubTab === "h2h" ? "active" : ""}`}
             onClick={() => setActiveSubTab("h2h")}
           >
-            <Swords size={14} /> Testa a Testa
+            <Swords size={14} /> Head-to-Head
           </button>
           <button
             type="button"
             className={`seg-btn ${activeSubTab === "members" ? "active" : ""}`}
             onClick={() => setActiveSubTab("members")}
           >
-            <Users size={14} /> Membri ({members.length})
+            <Users size={14} /> Members ({members.length})
           </button>
         </div>
       </div>
 
       {detailLoading ? (
-        <p style={{ color: "var(--muted)" }}>Caricamento dati del gruppo...</p>
+        <p style={{ color: "var(--muted)" }}>Loading group data...</p>
       ) : activeSubTab === "leaderboards" ? (
-        /* TAB 1: CLASSIFICHE */
+        /* TAB 1: LEADERBOARDS */
         <div className="grp-two-col">
           <div className="card-panel">
-            <h3 style={{ marginBottom: 12 }}>Classifica Giocatori</h3>
+            <h3 style={{ marginBottom: 12 }}>Player Leaderboard</h3>
             {groupStats.playerLeaderboard.length === 0 ? (
-              <p style={{ color: "var(--muted)" }}>Nessuna partita registrata.</p>
+              <p style={{ color: "var(--muted)" }}>No matches recorded.</p>
             ) : (
               <div className="lb-list">
                 {groupStats.playerLeaderboard.map((p, idx) => (
@@ -811,7 +811,7 @@ export default function GroupsPage({ userId }) {
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: "0.93rem" }}>{p.nickname}</div>
                       <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
-                        {p.wins}V / {p.matches}P
+                        {p.wins}W / {p.matches}M
                       </div>
                     </div>
                     <strong style={{ color: "#7ee787", fontSize: "0.95rem" }}>
@@ -824,9 +824,9 @@ export default function GroupsPage({ userId }) {
           </div>
 
           <div className="card-panel">
-            <h3 style={{ marginBottom: 12 }}>Classifica Mazzi</h3>
+            <h3 style={{ marginBottom: 12 }}>Deck Leaderboard</h3>
             {groupStats.deckLeaderboard.length === 0 ? (
-              <p style={{ color: "var(--muted)" }}>Nessuna partita registrata.</p>
+              <p style={{ color: "var(--muted)" }}>No matches recorded.</p>
             ) : (
               <div className="lb-list">
                 {groupStats.deckLeaderboard.map((d, idx) => (
@@ -835,10 +835,10 @@ export default function GroupsPage({ userId }) {
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: "0.93rem", display: "flex", gap: 6, alignItems: "center" }}>
                         <span>{d.name}</span>
-                        {d.archived && <span className="set-badge">Archiviato</span>}
+                        {d.archived && <span className="set-badge">Archived</span>}
                       </div>
                       <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
-                        {d.ownerName} · {d.wins}V / {d.matches}P
+                        {d.ownerName} · {d.wins}W / {d.matches}M
                       </div>
                     </div>
                     <strong style={{ color: "#7ee787", fontSize: "0.95rem" }}>
@@ -851,7 +851,7 @@ export default function GroupsPage({ userId }) {
           </div>
         </div>
       ) : activeSubTab === "history" ? (
-        /* TAB 2: STORICO PARTITE RAGGRUPPATO PER GIORNO */
+        /* TAB 2: MATCH HISTORY GROUPED BY DAY */
         <div>
           <div className="toolbar-row" style={{ marginBottom: 14 }}>
             <select
@@ -859,17 +859,17 @@ export default function GroupsPage({ userId }) {
               value={playerCountFilter}
               onChange={(e) => setPlayerCountFilter(e.target.value)}
             >
-              <option value="ALL">Tutti i tavoli</option>
-              <option value="2">2 giocatori (1v1)</option>
-              <option value="3">3 giocatori</option>
-              <option value="4">4 giocatori</option>
-              <option value="5">5 giocatori</option>
+              <option value="ALL">All pods</option>
+              <option value="2">2 players (1v1)</option>
+              <option value="3">3 players</option>
+              <option value="4">4 players</option>
+              <option value="5">5 players</option>
             </select>
           </div>
 
           {matchesByDay.length === 0 ? (
             <div className="card-panel" style={{ color: "var(--muted)" }}>
-              Nessuna partita trovata.
+              No matches found.
             </div>
           ) : (
             <div className="col-cat-sections">
@@ -878,7 +878,7 @@ export default function GroupsPage({ userId }) {
                   <div className="col-cat-divider">
                     <span className="col-cat-divider-label">{dayLabel}</span>
                     <span className="col-cat-divider-count">
-                      {dayMatches.length} {dayMatches.length === 1 ? "partita" : "partite"}
+                      {dayMatches.length} {dayMatches.length === 1 ? "match" : "matches"}
                     </span>
                     <span className="col-cat-divider-line" />
                   </div>
@@ -932,12 +932,12 @@ export default function GroupsPage({ userId }) {
                                 whiteSpace: "nowrap",
                               }}
                             >
-                              {m.players.length} giocatori
+                              {m.players.length} players
                             </span>
                             <button
                               type="button"
                               className="qty-btn"
-                              title="Elimina partita"
+                              title="Delete match"
                               style={{ color: "#f87171" }}
                               onClick={() => handleDeleteMatch(m.id)}
                             >
@@ -948,7 +948,7 @@ export default function GroupsPage({ userId }) {
 
                         {m.notes && (
                           <div style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
-                            Note: {m.notes}
+                            Notes: {m.notes}
                           </div>
                         )}
                       </div>
@@ -960,10 +960,10 @@ export default function GroupsPage({ userId }) {
           )}
         </div>
       ) : activeSubTab === "h2h" ? (
-        /* TAB 3: TESTA A TESTA + GRAFICO ANDAMENTO WINRATE */
+        /* TAB 3: HEAD-TO-HEAD + WINRATE TREND CHART */
         <div className="card-panel">
           <div className="toolbar-row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
-            <h3>Scontri Diretti (Head-to-Head)</h3>
+            <h3>Head-to-Head</h3>
             <select
               className="select-input"
               value={h2hPlayerId}
@@ -971,24 +971,24 @@ export default function GroupsPage({ userId }) {
             >
               {members.map((m) => (
                 <option key={m.user_id} value={m.user_id}>
-                  Giocatore: {m.nickname}
+                  Player: {m.nickname}
                 </option>
               ))}
             </select>
           </div>
 
           {h2hRows.length === 0 ? (
-            <p style={{ color: "var(--muted)" }}>Nessuno scontro diretto registrato per questo giocatore.</p>
+            <p style={{ color: "var(--muted)" }}>No head-to-head matches recorded for this player.</p>
           ) : (
             <div className="col-table-wrap">
               <table className="col-table">
                 <thead>
                   <tr>
-                    <th>Avversario</th>
-                    <th className="col-th-center">Partite insieme</th>
-                    <th className="col-th-center">Vittorie</th>
-                    <th className="col-th-center">Vittorie Avversario</th>
-                    <th className="col-th-right">Winrate nei tavoli comuni</th>
+                    <th>Opponent</th>
+                    <th className="col-th-center">Matches Together</th>
+                    <th className="col-th-center">Wins</th>
+                    <th className="col-th-center">Opponent Wins</th>
+                    <th className="col-th-right">Winrate in Shared Pods</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1013,11 +1013,11 @@ export default function GroupsPage({ userId }) {
 
           <div style={{ marginTop: 22 }}>
             <h4 style={{ marginBottom: 10, fontSize: "0.98rem" }}>
-              Andamento Winrate nel Gruppo
+              Group Winrate Trend
             </h4>
             {h2hTrendData.length === 0 ? (
               <p style={{ color: "var(--muted)", fontSize: "0.88rem" }}>
-                Nessuna partita disponibile per tracciare l&apos;andamento.
+                No matches available to plot trend.
               </p>
             ) : (
               <div style={{ width: "100%", height: 260 }}>
@@ -1034,7 +1034,7 @@ export default function GroupsPage({ userId }) {
                         color: "#f8fafc",
                       }}
                       formatter={(val, _name, item) => [
-                        `${val}% (${item.payload.wins}V / ${item.payload.games}P)`,
+                        `${val}% (${item.payload.wins}W / ${item.payload.games}M)`,
                         "Winrate",
                       ]}
                     />
@@ -1053,10 +1053,10 @@ export default function GroupsPage({ userId }) {
           </div>
         </div>
       ) : (
-        /* TAB 4: MEMBRI & INVITI IN SOSPESO */
+        /* TAB 4: MEMBERS & PENDING INVITATIONS */
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div className="card-panel">
-            <h3 style={{ marginBottom: 12 }}>Membri del Gruppo</h3>
+            <h3 style={{ marginBottom: 12 }}>Group Members</h3>
             <div className="lb-list">
               {members.map((m) => {
                 const st = groupStats.playerLeaderboard.find((p) => p.user_id === m.user_id);
@@ -1068,12 +1068,12 @@ export default function GroupsPage({ userId }) {
                         <strong>{m.nickname}</strong>
                         {m.isOwner && (
                           <span className="role-pill owner" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                            <Crown size={11} /> Proprietario
+                            <Crown size={11} /> Owner
                           </span>
                         )}
                       </div>
                       <div style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
-                        {st ? `${st.wins} vittorie su ${st.matches} partite (${st.wr.toFixed(1)}%)` : "0 partite"}
+                        {st ? `${st.wins} wins out of ${st.matches} matches (${st.wr.toFixed(1)}%)` : "0 matches"}
                       </div>
                     </div>
 
@@ -1084,7 +1084,7 @@ export default function GroupsPage({ userId }) {
                         style={{ color: "#f87171", borderColor: "rgba(248,113,113,0.35)" }}
                         onClick={() => handleRemoveMember(m)}
                       >
-                        Rimuovi
+                        Remove
                       </button>
                     )}
                   </div>
@@ -1095,13 +1095,13 @@ export default function GroupsPage({ userId }) {
 
           {pendingInvites.length > 0 && (
             <div className="card-panel">
-              <h3 style={{ marginBottom: 10 }}>Inviti in sospeso ({pendingInvites.length})</h3>
+              <h3 style={{ marginBottom: 10 }}>Pending Invitations ({pendingInvites.length})</h3>
               <div className="lb-list">
                 {pendingInvites.map((inv) => (
                   <div key={inv.id} className="lb-row">
                     <span style={{ flex: 1, fontWeight: 600 }}>{inv.nickname}</span>
                     <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
-                      Inviato il {formatShortDate(inv.created_at)}
+                      Sent on {formatShortDate(inv.created_at)}
                     </span>
                     {isOwner && (
                       <button
@@ -1109,7 +1109,7 @@ export default function GroupsPage({ userId }) {
                         className="btn btn-compact"
                         onClick={() => handleCancelInvite(inv.id)}
                       >
-                        Annulla
+                        Cancel
                       </button>
                     )}
                   </div>
@@ -1120,7 +1120,7 @@ export default function GroupsPage({ userId }) {
         </div>
       )}
 
-      {/* MODALI */}
+      {/* MODALS */}
       {showNewMatch && (
         <GroupNewMatchModal
           groupId={selectedGroupId}

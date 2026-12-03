@@ -12,7 +12,7 @@ const FORMATS = [
   'Legacy',
   'Vintage',
   'Limited',
-  'Altro',
+  'Other',
 ];
 
 const LOCAL_BG_KEY = 'manastat_deck_bgs_v1';
@@ -175,7 +175,7 @@ export default function MyDecksPage({ user, onOpenDeck }) {
       const agg = {};
       const ciMap = {};
 
-      // 1. Calcola identità di colore da cards_json ove già presente
+      // 1. Compute color identity from cards_json where already present
       const missingCiDeckIds = [];
       for (const d of mergedDecks) {
         const ci = extractCommanderColorIdentity(d.cards_json);
@@ -227,7 +227,7 @@ export default function MyDecksPage({ user, onOpenDeck }) {
       setStatsByDeck(agg);
       setCiByDeck(ciMap);
     } catch (err) {
-      setError(err.message || 'Errore nel caricamento dei mazzi.');
+      setError(err.message || 'Error loading decks.');
     } finally {
       setLoading(false);
     }
@@ -238,14 +238,14 @@ export default function MyDecksPage({ user, onOpenDeck }) {
   }, [fetchDecksAndStats]);
 
   const availableFormats = useMemo(() => {
-    const set = new Set(decks.map((d) => (d.type || '').trim() || 'Senza formato'));
+    const set = new Set(decks.map((d) => (d.type || '').trim() || 'No format'));
     return Array.from(set).sort();
   }, [decks]);
 
   const filteredDecks = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = decks.filter((d) => {
-      const fmt = (d.type || '').trim() || 'Senza formato';
+      const fmt = (d.type || '').trim() || 'No format';
       if (formatFilter !== 'ALL' && fmt !== formatFilter) return false;
       if (q && !(d.name || '').toLowerCase().includes(q) && !fmt.toLowerCase().includes(q)) {
         return false;
@@ -270,13 +270,13 @@ export default function MyDecksPage({ user, onOpenDeck }) {
   const groupedByFormat = useMemo(() => {
     const groups = {};
     for (const d of filteredDecks) {
-      const fmt = (d.type || '').trim() || 'Senza formato';
+      const fmt = (d.type || '').trim() || 'No format';
       if (!groups[fmt]) groups[fmt] = [];
       groups[fmt].push(d);
     }
     return Object.entries(groups).sort(([a], [b]) => {
-      if (a === 'Senza formato') return 1;
-      if (b === 'Senza formato') return -1;
+      if (a === 'No format') return 1;
+      if (b === 'No format') return -1;
       return a.localeCompare(b);
     });
   }, [filteredDecks]);
@@ -326,7 +326,7 @@ export default function MyDecksPage({ user, onOpenDeck }) {
       setDecks((prev) =>
         prev.map((d) => (d.id === deck.id ? { ...d, is_public: !nextVal } : d))
       );
-      setError(`Impossibile aggiornare la visibilità: ${upErr.message}`);
+      setError(`Unable to update visibility: ${upErr.message}`);
     }
   }
 
@@ -345,7 +345,7 @@ export default function MyDecksPage({ user, onOpenDeck }) {
       .eq('owner_id', user.id);
 
     if (upErr) {
-      console.warn('Sfondo salvato in locale:', upErr.message);
+      console.warn('Background saved locally:', upErr.message);
     }
   }
 
@@ -374,7 +374,7 @@ export default function MyDecksPage({ user, onOpenDeck }) {
       setNewPublic(false);
       setShowCreateModal(false);
     } catch (err) {
-      setError(err.message || 'Errore nella creazione del mazzo.');
+      setError(err.message || 'Error creating deck.');
     } finally {
       setCreating(false);
     }
@@ -384,9 +384,9 @@ export default function MyDecksPage({ user, onOpenDeck }) {
     <div className="ms-page">
       <header className="ms-page-header">
         <div>
-          <h1>I Miei Mazzi</h1>
+          <h1>My Decks</h1>
           <p className="ms-muted">
-            Gestisci i tuoi mazzi personali, personalizza le copertine e decidi quali mostrare sul profilo.
+            Manage your personal decks, customize covers, and choose which ones to display on your profile.
           </p>
         </div>
         <div className="ms-header-actions">
@@ -396,14 +396,14 @@ export default function MyDecksPage({ user, onOpenDeck }) {
             onClick={fetchDecksAndStats}
             disabled={loading}
           >
-            Aggiorna
+            Refresh
           </button>
           <button
             type="button"
             className="ms-btn-primary"
             onClick={() => setShowCreateModal(true)}
           >
-            + Nuovo mazzo
+            + New Deck
           </button>
         </div>
       </header>
@@ -414,18 +414,18 @@ export default function MyDecksPage({ user, onOpenDeck }) {
         <WinLossDonut wins={kpis.totalWins} losses={kpis.totalLosses} />
         <div className="ms-kpi-grid">
           <div className="ms-kpi-card">
-            <span className="ms-kpi-label">Mazzi Totali</span>
+            <span className="ms-kpi-label">Total Decks</span>
             <strong className="ms-kpi-value">{kpis.deckCount}</strong>
           </div>
           <div className="ms-kpi-card">
-            <span className="ms-kpi-label">Partite Giocate</span>
+            <span className="ms-kpi-label">Matches Played</span>
             <strong className="ms-kpi-value">{kpis.totalMatches}</strong>
             <span className="ms-kpi-sub">
-              {kpis.totalWins}V - {kpis.totalLosses}S
+              {kpis.totalWins}W - {kpis.totalLosses}L
             </span>
           </div>
           <div className="ms-kpi-card">
-            <span className="ms-kpi-label">Winrate Globale</span>
+            <span className="ms-kpi-label">Global Winrate</span>
             <strong
               className={`ms-kpi-value ${
                 kpis.totalMatches === 0
@@ -439,13 +439,13 @@ export default function MyDecksPage({ user, onOpenDeck }) {
             </strong>
           </div>
           <div className="ms-kpi-card">
-            <span className="ms-kpi-label">Mazzo Top</span>
+            <span className="ms-kpi-label">Top Deck</span>
             <strong className="ms-kpi-value ms-kpi-truncate" title={kpis.topDeck?.name || ''}>
               {kpis.topDeck ? kpis.topDeck.name : '—'}
             </strong>
             {kpis.topDeck && (
               <span className="ms-kpi-sub">
-                {kpis.topDeck.wr.toFixed(0)}% ({kpis.topDeck.matches}G)
+                {kpis.topDeck.wr.toFixed(0)}% ({kpis.topDeck.matches}M)
               </span>
             )}
           </div>
@@ -456,7 +456,7 @@ export default function MyDecksPage({ user, onOpenDeck }) {
         <input
           type="text"
           className="ms-input ms-search-input"
-          placeholder="Cerca mazzo per nome o formato..."
+          placeholder="Search deck by name or format..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -465,7 +465,7 @@ export default function MyDecksPage({ user, onOpenDeck }) {
           value={formatFilter}
           onChange={(e) => setFormatFilter(e.target.value)}
         >
-          <option value="ALL">Tutti i formati</option>
+          <option value="ALL">All formats</option>
           {availableFormats.map((fmt) => (
             <option key={fmt} value={fmt}>
               {fmt}
@@ -477,24 +477,24 @@ export default function MyDecksPage({ user, onOpenDeck }) {
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
         >
-          <option value="name">Ordina: Nome (A-Z)</option>
-          <option value="matches">Ordina: Più giocati</option>
-          <option value="winrate">Ordina: Winrate</option>
-          <option value="recent">Ordina: Più recenti</option>
+          <option value="name">Sort: Name (A-Z)</option>
+          <option value="matches">Sort: Most Played</option>
+          <option value="winrate">Sort: Winrate</option>
+          <option value="recent">Sort: Most Recent</option>
         </select>
       </section>
 
       {loading ? (
-        <div className="ms-empty-state">Caricamento mazzi...</div>
+        <div className="ms-empty-state">Loading decks...</div>
       ) : groupedByFormat.length === 0 ? (
         <div className="ms-empty-state">
-          <p>Nessun mazzo trovato.</p>
+          <p>No decks found.</p>
           <button
             type="button"
             className="ms-btn-primary"
             onClick={() => setShowCreateModal(true)}
           >
-            Crea il tuo primo mazzo
+            Create your first deck
           </button>
         </div>
       ) : (
@@ -543,24 +543,24 @@ export default function MyDecksPage({ user, onOpenDeck }) {
                             className={`ms-btn-vis ${deck.is_public ? 'public' : 'private'}`}
                             title={
                               deck.is_public
-                                ? 'Visibile sul tuo profilo pubblico (clicca per rendere privato)'
-                                : 'Privato (clicca per mostrare sul profilo)'
+                                ? 'Visible on your public profile (click to make private)'
+                                : 'Private (click to show on profile)'
                             }
                             onClick={(e) => handleToggleVisibility(e, deck)}
                           >
-                            {deck.is_public ? 'Profilo' : 'Privato'}
+                            {deck.is_public ? 'Public' : 'Private'}
                           </button>
 
                           <button
                             type="button"
                             className="ms-btn-card-secondary"
-                            title="Cambia carta di sfondo e inquadratura"
+                            title="Change background card and framing"
                             onClick={(e) => {
                               e.stopPropagation();
                               setBgModalDeck(deck);
                             }}
                           >
-                            Sfondo
+                            Background
                           </button>
 
                           <button
@@ -571,22 +571,22 @@ export default function MyDecksPage({ user, onOpenDeck }) {
                               onOpenDeck?.(deck);
                             }}
                           >
-                            Apri
+                            Open
                           </button>
                         </div>
                       </div>
 
                       <div className="ms-deck-card-bottom">
-                        <span className="ms-format-badge">{deck.type || 'Altro'}</span>
+                        <span className="ms-format-badge">{deck.type || 'Other'}</span>
                         {st.matches > 0 ? (
                           <span className="ms-deck-stats">
-                            {st.wins}V - {losses}S{' '}
+                            {st.wins}W - {losses}L{' '}
                             <strong className={wr >= 50 ? 'ms-text-green' : 'ms-text-red'}>
                               ({wr.toFixed(1)}%)
                             </strong>
                           </span>
                         ) : (
-                          <span className="ms-deck-stats ms-muted">Nessuna partita</span>
+                          <span className="ms-deck-stats ms-muted">No matches</span>
                         )}
                       </div>
                     </div>
@@ -614,7 +614,7 @@ export default function MyDecksPage({ user, onOpenDeck }) {
             onSubmit={handleCreateDeck}
           >
             <div className="ms-modal-header">
-              <h3>Nuovo mazzo</h3>
+              <h3>New Deck</h3>
               <button
                 type="button"
                 className="ms-icon-btn"
@@ -625,11 +625,11 @@ export default function MyDecksPage({ user, onOpenDeck }) {
             </div>
 
             <div className="ms-form-field">
-              <label>Nome del mazzo</label>
+              <label>Deck Name</label>
               <input
                 type="text"
                 className="ms-input"
-                placeholder="Es. Chatterfang, Squirrel General"
+                placeholder="e.g. Chatterfang, Squirrel General"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 autoFocus
@@ -638,7 +638,7 @@ export default function MyDecksPage({ user, onOpenDeck }) {
             </div>
 
             <div className="ms-form-field">
-              <label>Formato</label>
+              <label>Format</label>
               <select
                 className="ms-select"
                 value={newFormat}
@@ -658,7 +658,7 @@ export default function MyDecksPage({ user, onOpenDeck }) {
                 checked={newPublic}
                 onChange={(e) => setNewPublic(e.target.checked)}
               />
-              <span>Mostra subito nella tab Mazzi del profilo pubblico</span>
+              <span>Show immediately in the Decks tab on your public profile</span>
             </label>
 
             <div className="ms-modal-footer">
@@ -667,10 +667,10 @@ export default function MyDecksPage({ user, onOpenDeck }) {
                 className="ms-btn-ghost"
                 onClick={() => setShowCreateModal(false)}
               >
-                Annulla
+                Cancel
               </button>
               <button type="submit" className="ms-btn-primary" disabled={creating}>
-                {creating ? 'Creazione...' : 'Crea mazzo'}
+                {creating ? 'Creating...' : 'Create Deck'}
               </button>
             </div>
           </form>

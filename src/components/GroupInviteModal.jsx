@@ -76,12 +76,12 @@ export default function GroupInviteModal({
       }
 
       if (!targetUid) {
-        setStatus({ msg: `Nessun utente trovato con "${q}".`, type: "err" });
+        setStatus({ msg: `No user found with "${q}".`, type: "err" });
         return;
       }
 
       if (existingMemberIds.has(targetUid)) {
-        setStatus({ msg: "Questo utente fa già parte del gruppo.", type: "err" });
+        setStatus({ msg: "This user is already a member of the group.", type: "err" });
         return;
       }
 
@@ -97,12 +97,12 @@ export default function GroupInviteModal({
 
       if (error) throw error;
 
-      setStatus({ msg: "Invito inviato! L'utente potrà accettarlo nella sua sezione Gruppi.", type: "ok" });
+      setStatus({ msg: "Invitation sent! The user can accept it in their Groups section.", type: "ok" });
       setIdentifier("");
       setSuggestions([]);
       onInvited?.();
     } catch (err) {
-      setStatus({ msg: err.message || "Errore durante l'invio dell'invito.", type: "err" });
+      setStatus({ msg: err.message || "Error sending invitation.", type: "err" });
     } finally {
       setSending(false);
     }
@@ -112,21 +112,21 @@ export default function GroupInviteModal({
     <div className="modal-backdrop" onClick={() => !sending && onClose()}>
       <div className="modal-box" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>Invita Membro nel Gruppo</h3>
+          <h3>Invite Member to Group</h3>
           <button type="button" className="modal-close-inline" onClick={() => !sending && onClose()}>
             <X size={18} />
           </button>
         </div>
 
         <p style={{ color: "var(--muted)", fontSize: "0.86rem" }}>
-          Inserisci lo <strong>username</strong> oppure l'<strong>email</strong> dell'account ManaStat da invitare.
+          Enter the <strong>username</strong> or <strong>email</strong> of the ManaStat account to invite.
         </p>
 
         <div style={{ display: "flex", gap: 8 }}>
           <input
             className="input"
             autoFocus
-            placeholder="Username o email@esempio.com"
+            placeholder="Username or email@example.com"
             value={identifier}
             disabled={sending}
             onChange={(e) => setIdentifier(e.target.value)}
@@ -140,7 +140,7 @@ export default function GroupInviteModal({
             disabled={sending || !identifier.trim()}
             onClick={() => sendInvite()}
           >
-            <UserPlus size={15} /> Invita
+            <UserPlus size={15} /> Invite
           </button>
         </div>
 
@@ -166,7 +166,7 @@ export default function GroupInviteModal({
 
         <div className="modal-footer">
           <button type="button" className="btn" onClick={onClose} disabled={sending}>
-            Chiudi
+            Close
           </button>
         </div>
       </div>

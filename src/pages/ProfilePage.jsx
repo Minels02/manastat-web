@@ -19,31 +19,32 @@ import {
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import "./ProfilePage.css";
+
 const CARD_TYPE_ORDER = [
-  "Comandante",
-  "Creature",
-  "Planeswalker",
-  "Artefatti",
-  "Incantesimi",
-  "Istantanee",
-  "Stregonerie",
-  "Battaglie",
-  "Terre",
-  "Altro",
+  "Commander",
+  "Creatures",
+  "Planeswalkers",
+  "Artifacts",
+  "Enchantments",
+  "Instants",
+  "Sorceries",
+  "Battles",
+  "Lands",
+  "Other",
 ];
 
 function classifyCardType(card) {
-  if (card?.is_commander) return "Comandante";
+  if (card?.is_commander) return "Commander";
   const tl = String(card?.type_line || "").toLowerCase();
-  if (tl.includes("creature")) return "Creature";
-  if (tl.includes("planeswalker")) return "Planeswalker";
-  if (tl.includes("artifact")) return "Artefatti";
-  if (tl.includes("enchantment")) return "Incantesimi";
-  if (tl.includes("instant")) return "Istantanee";
-  if (tl.includes("sorcery")) return "Stregonerie";
-  if (tl.includes("battle")) return "Battaglie";
-  if (tl.includes("land")) return "Terre";
-  return "Altro";
+  if (tl.includes("creature")) return "Creatures";
+  if (tl.includes("planeswalker")) return "Planeswalkers";
+  if (tl.includes("artifact")) return "Artifacts";
+  if (tl.includes("enchantment")) return "Enchantments";
+  if (tl.includes("instant")) return "Instants";
+  if (tl.includes("sorcery")) return "Sorceries";
+  if (tl.includes("battle")) return "Battles";
+  if (tl.includes("land")) return "Lands";
+  return "Other";
 }
 
 function getScryfallImage(sc) {
@@ -84,7 +85,7 @@ function AvatarCircle({ name, url, size = 72 }) {
 }
 
 // ============================================================================
-// MODALE: CERCA CARTA SU SCRYFALL + SCELTA EDIZIONE E FOIL (Vetrina & Wishlist)
+// MODAL: SEARCH CARD ON SCRYFALL + EDITION & FOIL PICKER (Showcase & Wishlist)
 // ============================================================================
 function ScryfallCardPickerModal({ title, confirmLabel, onClose, onSelect }) {
   const [step, setStep] = useState("search"); // search | edition
@@ -104,7 +105,7 @@ function ScryfallCardPickerModal({ title, confirmLabel, onClose, onSelect }) {
     e?.preventDefault();
     const q = query.trim();
     if (q.length < 2) {
-      setSearchError("Digita almeno 2 caratteri.");
+      setSearchError("Type at least 2 characters.");
       return;
     }
     setSearching(true);
@@ -115,13 +116,13 @@ function ScryfallCardPickerModal({ title, confirmLabel, onClose, onSelect }) {
       );
       if (!res.ok) {
         setResults([]);
-        setSearchError("Nessuna carta trovata.");
+        setSearchError("No cards found.");
         return;
       }
       const json = await res.json();
       setResults((json.data || []).slice(0, 40));
     } catch {
-      setSearchError("Errore di connessione a Scryfall.");
+      setSearchError("Connection error with Scryfall.");
     } finally {
       setSearching(false);
     }
@@ -179,7 +180,7 @@ function ScryfallCardPickerModal({ title, confirmLabel, onClose, onSelect }) {
     <div className="prof-modal-overlay" onClick={onClose}>
       <div className="prof-modal prof-modal-lg" onClick={(e) => e.stopPropagation()}>
         <div className="prof-modal-header">
-          <h3>{step === "search" ? title : `Scegli edizione — ${selectedCardName}`}</h3>
+          <h3>{step === "search" ? title : `Choose edition — ${selectedCardName}`}</h3>
           <button type="button" className="qty-btn" onClick={onClose}>
             <X size={16} />
           </button>
@@ -191,13 +192,13 @@ function ScryfallCardPickerModal({ title, confirmLabel, onClose, onSelect }) {
               <input
                 className="input"
                 style={{ flex: 1 }}
-                placeholder="Cerca una carta su Scryfall (es. Sol Ring, Atraxa...)"
+                placeholder="Search a card on Scryfall (e.g. Sol Ring, Atraxa...)"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 autoFocus
               />
               <button type="submit" className="btn primary" disabled={searching}>
-                <Search size={15} /> {searching ? "Ricerca..." : "Cerca"}
+                <Search size={15} /> {searching ? "Searching..." : "Search"}
               </button>
             </form>
 
@@ -223,7 +224,7 @@ function ScryfallCardPickerModal({ title, confirmLabel, onClose, onSelect }) {
                       </div>
                     </div>
                     <span style={{ color: "#93c5fd", fontSize: "0.8rem", fontWeight: 600 }}>
-                      Edizioni →
+                      Editions →
                     </span>
                   </button>
                 );
@@ -234,12 +235,12 @@ function ScryfallCardPickerModal({ title, confirmLabel, onClose, onSelect }) {
           <div>
             <div className="toolbar-row" style={{ marginBottom: 12 }}>
               <button type="button" className="btn btn-compact" onClick={() => setStep("search")}>
-                <ArrowLeft size={14} /> Indietro
+                <ArrowLeft size={14} /> Back
               </button>
               <input
                 className="input"
                 style={{ flex: 1 }}
-                placeholder="Filtra per espansione o numero..."
+                placeholder="Filter by set or number..."
                 value={editionFilter}
                 onChange={(e) => setEditionFilter(e.target.value)}
               />
@@ -256,7 +257,7 @@ function ScryfallCardPickerModal({ title, confirmLabel, onClose, onSelect }) {
                       style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                     />
                   ) : (
-                    <div className="prof-card-empty">Anteprima</div>
+                    <div className="prof-card-empty">Preview</div>
                   )}
                 </div>
 
@@ -282,7 +283,7 @@ function ScryfallCardPickerModal({ title, confirmLabel, onClose, onSelect }) {
 
               <div className="prof-picker-list" style={{ maxHeight: 340 }}>
                 {loadingEditions ? (
-                  <p style={{ color: "var(--muted)", padding: 12 }}>Caricamento edizioni...</p>
+                  <p style={{ color: "var(--muted)", padding: 12 }}>Loading editions...</p>
                 ) : (
                   filteredEditions.map((ed) => {
                     const active = chosenEdition?.id === ed.id;
@@ -311,7 +312,7 @@ function ScryfallCardPickerModal({ title, confirmLabel, onClose, onSelect }) {
 
             <div className="prof-modal-footer">
               <button type="button" className="btn" onClick={onClose}>
-                Annulla
+                Cancel
               </button>
               <button
                 type="button"
@@ -319,7 +320,7 @@ function ScryfallCardPickerModal({ title, confirmLabel, onClose, onSelect }) {
                 disabled={!chosenEdition}
                 onClick={handleConfirm}
               >
-                {confirmLabel || "Conferma"}
+                {confirmLabel || "Confirm"}
               </button>
             </div>
           </div>
@@ -330,7 +331,7 @@ function ScryfallCardPickerModal({ title, confirmLabel, onClose, onSelect }) {
 }
 
 // ============================================================================
-// MODALE: DETTAGLIO CARTA (Vetrina / Wishlist) CON INFO SCRYFALL LIVE
+// MODAL: CARD DETAIL (Showcase / Wishlist) WITH LIVE SCRYFALL INFO
 // ============================================================================
 function CardInfoModal({ card, onClose }) {
   const [details, setDetails] = useState(null);
@@ -357,7 +358,7 @@ function CardInfoModal({ card, onClose }) {
           if (!cancelled) setDetails(json);
         }
       } catch {
-        // fallback sui dati locali
+        // fallback to local data
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -397,13 +398,13 @@ function CardInfoModal({ card, onClose }) {
                 style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
               />
             ) : (
-              <div className="prof-card-empty">Nessuna immagine</div>
+              <div className="prof-card-empty">No image</div>
             )}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {loading ? (
-              <p style={{ color: "var(--muted)" }}>Caricamento dettagli da Scryfall...</p>
+              <p style={{ color: "var(--muted)" }}>Loading details from Scryfall...</p>
             ) : (
               <>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -434,8 +435,8 @@ function CardInfoModal({ card, onClose }) {
 
                 {(details?.power || details?.loyalty) && (
                   <div style={{ fontSize: "0.88rem", fontWeight: 700 }}>
-                    {details.power ? `Forza / Costituzione: ${details.power} / ${details.toughness}` : ""}
-                    {details.loyalty ? `Fedeltà: ${details.loyalty}` : ""}
+                    {details.power ? `Power / Toughness: ${details.power} / ${details.toughness}` : ""}
+                    {details.loyalty ? `Loyalty: ${details.loyalty}` : ""}
                   </div>
                 )}
 
@@ -462,7 +463,7 @@ function CardInfoModal({ card, onClose }) {
 }
 
 // ============================================================================
-// MODALE: LISTA CARTE MAZZO PUBBLICO (SOLA LETTURA)
+// MODAL: PUBLIC DECK CARD LIST (READ-ONLY)
 // ============================================================================
 function PublicDeckCardsModal({ deck, onClose }) {
   const [cards, setCards] = useState([]);
@@ -519,7 +520,7 @@ function PublicDeckCardsModal({ deck, onClose }) {
           <div>
             <h3>{deck.name}</h3>
             <div style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
-              {deck.format || deck.type || "Mazzo"} · {totalCount} carte
+              {deck.format || deck.type || "Deck"} · {totalCount} cards
             </div>
           </div>
           <button type="button" className="qty-btn" onClick={onClose}>
@@ -528,9 +529,9 @@ function PublicDeckCardsModal({ deck, onClose }) {
         </div>
 
         {loading ? (
-          <p style={{ color: "var(--muted)" }}>Caricamento lista carte...</p>
+          <p style={{ color: "var(--muted)" }}>Loading card list...</p>
         ) : cards.length === 0 ? (
-          <p style={{ color: "var(--muted)" }}>Nessuna carta salvata in questo mazzo.</p>
+          <p style={{ color: "var(--muted)" }}>No cards saved in this deck.</p>
         ) : (
           <div className="prof-deck-view-grid">
             <div className="prof-deck-list-scroll">
@@ -568,10 +569,10 @@ function PublicDeckCardsModal({ deck, onClose }) {
 
             <div className="prof-deck-preview-pane">
               {hoveredImg ? (
-                <img src={hoveredImg} alt="Anteprima carta" className="prof-deck-preview-img" />
+                <img src={hoveredImg} alt="Card preview" className="prof-deck-preview-img" />
               ) : (
                 <div className="prof-card-empty" style={{ height: 320 }}>
-                  Passa il mouse o clicca su una carta per l&apos;anteprima
+                  Hover or click on a card to preview it
                 </div>
               )}
             </div>
@@ -583,7 +584,7 @@ function PublicDeckCardsModal({ deck, onClose }) {
 }
 
 // ============================================================================
-// MODALE: MODIFICA PROFILO (FOTO SU BUCKET "avatars", NICKNAME, BIO)
+// MODAL: EDIT PROFILE (AVATAR UPLOAD TO "avatars" BUCKET, NICKNAME, BIO)
 // ============================================================================
 function EditProfileModal({ userId, profile, onClose, onSaved }) {
   const [nickname, setNickname] = useState(profile?.nickname || "");
@@ -613,7 +614,7 @@ function EditProfileModal({ userId, profile, onClose, onSaved }) {
     e.preventDefault();
     const cleanNick = nickname.trim();
     if (!cleanNick) {
-      setError("Il nickname non può essere vuoto.");
+      setError("Nickname cannot be empty.");
       return;
     }
     setSaving(true);
@@ -648,7 +649,7 @@ function EditProfileModal({ userId, profile, onClose, onSaved }) {
       onSaved();
       onClose();
     } catch (err) {
-      setError(err?.message || "Errore durante il salvataggio del profilo.");
+      setError(err?.message || "Error saving profile.");
     } finally {
       setSaving(false);
     }
@@ -658,7 +659,7 @@ function EditProfileModal({ userId, profile, onClose, onSaved }) {
     <div className="prof-modal-overlay" onClick={onClose}>
       <div className="prof-modal" onClick={(e) => e.stopPropagation()}>
         <div className="prof-modal-header">
-          <h3>Modifica Profilo</h3>
+          <h3>Edit Profile</h3>
           <button type="button" className="qty-btn" onClick={onClose}>
             <X size={16} />
           </button>
@@ -680,7 +681,7 @@ function EditProfileModal({ userId, profile, onClose, onSaved }) {
                 className="btn btn-compact"
                 onClick={() => fileInputRef.current?.click()}
               >
-                <Camera size={14} /> Cambia foto...
+                <Camera size={14} /> Change photo...
               </button>
               {previewUrl && (
                 <button
@@ -689,7 +690,7 @@ function EditProfileModal({ userId, profile, onClose, onSaved }) {
                   style={{ color: "#f87171", borderColor: "rgba(248,113,113,0.35)" }}
                   onClick={handleRemovePhoto}
                 >
-                  Rimuovi foto
+                  Remove photo
                 </button>
               )}
             </div>
@@ -707,14 +708,14 @@ function EditProfileModal({ userId, profile, onClose, onSaved }) {
           </div>
 
           <div>
-            <label className="prof-label">Bio / Frase profilo</label>
+            <label className="prof-label">Bio / Profile Tagline</label>
             <textarea
               className="input"
               style={{ width: "100%", minHeight: 86, resize: "vertical" }}
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               maxLength={240}
-              placeholder="Scrivi qualcosa sul tuo stile di gioco..."
+              placeholder="Write something about your playstyle..."
             />
           </div>
 
@@ -722,10 +723,10 @@ function EditProfileModal({ userId, profile, onClose, onSaved }) {
 
           <div className="prof-modal-footer">
             <button type="button" className="btn" onClick={onClose}>
-              Annulla
+              Cancel
             </button>
             <button type="submit" className="btn primary" disabled={saving}>
-              {saving ? "Salvataggio..." : "Salva"}
+              {saving ? "Saving..." : "Save"}
             </button>
           </div>
         </form>
@@ -735,7 +736,7 @@ function EditProfileModal({ userId, profile, onClose, onSaved }) {
 }
 
 // ============================================================================
-// PAGINA PRINCIPALE: PROFILE PAGE
+// MAIN PAGE: PROFILE PAGE
 // ============================================================================
 export default function ProfilePage({ userId, userEmail, initialTargetUserId = null, onLogout }) {
   const [viewingUserId, setViewingUserId] = useState(initialTargetUserId || userId);
@@ -749,8 +750,8 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
     personalMatches: 0,
     groupMatches: 0,
     globalWr: 0,
-    favDeckName: "Nessuno",
-    favDeckSub: "0 partite",
+    favDeckName: "None",
+    favDeckSub: "0 matches",
   });
   const [publicDecks, setPublicDecks] = useState([]);
   const [wishlist, setWishlist] = useState([]);
@@ -758,14 +759,14 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
   const [requests, setRequests] = useState([]);
   const [friendshipWithTarget, setFriendshipWithTarget] = useState(null);
 
-  // Modali
+  // Modals
   const [showEditProfile, setShowEditProfile] = useState(false);
-  const [flexSlotToEdit, setFlexSlotToEdit] = useState(null); // indice 0..3 o null
+  const [flexSlotToEdit, setFlexSlotToEdit] = useState(null); // index 0..3 or null
   const [showAddWishlist, setShowAddWishlist] = useState(false);
   const [inspectCard, setInspectCard] = useState(null);
   const [inspectDeck, setInspectDeck] = useState(null);
 
-  // Stato Drag & Drop Wishlist
+  // Wishlist Drag & Drop state
   const [dragIndex, setDragIndex] = useState(null);
 
   useEffect(() => {
@@ -780,7 +781,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
     const viewingSelf = String(targetUid) === String(userId);
 
     setLoading(true);
-    // Reset immediato per evitare il flash dei dati del profilo precedente
+    // Reset immediately to avoid flashing previous profile data
     setProfile(null);
     setPublicDecks([]);
     setWishlist([]);
@@ -860,10 +861,10 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
       const totalWins = personalWins + groupWins;
       const globalWr = totalMatches > 0 ? (totalWins / totalMatches) * 100 : 0;
 
-      // Mazzo preferito: sul proprio profilo fra tutti i mazzi, sugli altri solo fra i mazzi pubblici
+      // Favorite deck: across all decks on own profile, public decks only on others
       const candidateDecks = viewingSelf ? decks : decks.filter((d) => d.is_public);
-      let favDeckName = "Nessuno";
-      let favDeckSub = "0 partite";
+      let favDeckName = "None";
+      let favDeckSub = "0 matches";
       if (candidateDecks.length > 0) {
         const bestDeck = candidateDecks.reduce((best, d) => {
           const [bm, bw] = byDeck[best.id] || [0, 0];
@@ -872,11 +873,11 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
           return dw > bw ? d : best;
         }, candidateDecks[0]);
         const [bm, bw] = byDeck[bestDeck.id] || [0, 0];
-        favDeckName = bestDeck.name || "Mazzo";
+        favDeckName = bestDeck.name || "Deck";
         favDeckSub =
           bm > 0
-            ? `${bm} partite · ${((bw / bm) * 100).toFixed(1)}% WR`
-            : bestDeck.format || bestDeck.type || "Mazzo principale";
+            ? `${bm} matches · ${((bw / bm) * 100).toFixed(1)}% WR`
+            : bestDeck.format || bestDeck.type || "Main deck";
       }
 
       const pubDecksEnriched = decks
@@ -952,7 +953,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
     loadProfileData();
   }, [loadProfileData]);
 
-  // ---- AZIONI VETRINA (4 SLOT) ----
+  // ---- SHOWCASE ACTIONS (4 SLOTS) ----
   const showcaseSlots = useMemo(() => {
     const raw = Array.isArray(profile?.favorite_cards) ? profile.favorite_cards : [];
     return [0, 1, 2, 3].map((i) => (raw[i] && (raw[i].name || raw[i].image_url) ? raw[i] : null));
@@ -967,7 +968,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
       .update({ favorite_cards: compact, updated_at: new Date().toISOString() })
       .eq("id", userId);
     if (error) {
-      window.alert(`Errore salvataggio vetrina: ${error.message}`);
+      window.alert(`Error saving showcase: ${error.message}`);
       return;
     }
     setFlexSlotToEdit(null);
@@ -986,7 +987,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
     else loadProfileData();
   }
 
-  // ---- AZIONI WISHLIST + DRAG & DROP ----
+  // ---- WISHLIST ACTIONS + DRAG & DROP ----
   async function handleAddWishlistCard(cardObj) {
     const nextPos = wishlist.length;
     const { error } = await supabase.from("user_wishlist").insert({
@@ -999,7 +1000,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
       position: nextPos,
     });
     if (error) {
-      window.alert(`Errore aggiunta wishlist: ${error.message}`);
+      window.alert(`Error adding to wishlist: ${error.message}`);
       return;
     }
     setShowAddWishlist(false);
@@ -1027,7 +1028,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
     setWishlist(reordered);
     setDragIndex(null);
 
-    // Persiste il nuovo ordine su Supabase
+    // Persist new order on Supabase
     await Promise.all(
       reordered.map((item, idx) =>
         supabase.from("user_wishlist").update({ position: idx }).eq("id", item.id).eq("user_id", userId)
@@ -1035,7 +1036,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
     );
   }
 
-  // ---- AZIONI AMICIZIE ----
+  // ---- FRIENDSHIP ACTIONS ----
   async function handleTargetFriendAction() {
     if (isMe) return;
     if (!friendshipWithTarget) {
@@ -1045,10 +1046,10 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
         status: "pending",
       });
     } else if (friendshipWithTarget.status === "accepted") {
-      if (!window.confirm("Rimuovere questo giocatore dagli amici?")) return;
+      if (!window.confirm("Remove this player from your friends?")) return;
       await supabase.from("friendships").delete().eq("id", friendshipWithTarget.id);
     } else if (String(friendshipWithTarget.requester_id) === String(userId)) {
-      if (!window.confirm("Annullare la richiesta di amicizia inviata?")) return;
+      if (!window.confirm("Cancel the sent friend request?")) return;
       await supabase.from("friendships").delete().eq("id", friendshipWithTarget.id);
     } else {
       await supabase
@@ -1075,10 +1076,10 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
 
   const displayName =
     (profile?.nickname || "").trim() ||
-    (isMe && userEmail ? userEmail.split("@")[0] : "Giocatore");
+    (isMe && userEmail ? userEmail.split("@")[0] : "Player");
 
   const memberSince = profile?.created_at
-    ? new Date(profile.created_at).toLocaleDateString("it-IT")
+    ? new Date(profile.created_at).toLocaleDateString("en-US")
     : "";
 
   const incomingCount = requests.filter((r) => r.isIncoming).length;
@@ -1087,34 +1088,34 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
     if (!friendshipWithTarget) {
       return (
         <button type="button" className="btn primary" onClick={handleTargetFriendAction}>
-          <UserPlus size={15} /> Aggiungi amico
+          <UserPlus size={15} /> Add Friend
         </button>
       );
     }
     if (friendshipWithTarget.status === "accepted") {
       return (
         <button type="button" className="btn" onClick={handleTargetFriendAction}>
-          <UserCheck size={15} color="#7ee787" /> Siete amici
+          <UserCheck size={15} color="#7ee787" /> Friends
         </button>
       );
     }
     if (String(friendshipWithTarget.requester_id) === String(userId)) {
       return (
         <button type="button" className="btn" onClick={handleTargetFriendAction}>
-          Richiesta inviata
+          Request Sent
         </button>
       );
     }
     return (
       <button type="button" className="btn primary" onClick={handleTargetFriendAction}>
-        <Check size={15} /> Accetta richiesta
+        <Check size={15} /> Accept Request
       </button>
     );
   }
 
   return (
     <div>
-      {/* BARRA SUPERIORE */}
+      {/* TOP BAR */}
       <div className="toolbar-row" style={{ justifyContent: "space-between", marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {!isMe && (
@@ -1126,11 +1127,11 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                 setViewingUserId(userId);
               }}
             >
-              <ArrowLeft size={16} /> Il Mio Profilo
+              <ArrowLeft size={16} /> My Profile
             </button>
           )}
           <h2 style={{ fontSize: "1.45rem" }}>
-            {isMe ? "Il Mio Profilo" : `Profilo di ${displayName}`}
+            {isMe ? "My Profile" : `${displayName}'s Profile`}
           </h2>
         </div>
 
@@ -1138,7 +1139,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
           {isMe ? (
             <>
               <button type="button" className="btn" onClick={() => setShowEditProfile(true)}>
-                <Pencil size={15} /> Modifica Profilo
+                <Pencil size={15} /> Edit Profile
               </button>
               <button
                 type="button"
@@ -1154,7 +1155,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
         </div>
       </div>
 
-      {/* BANNER PROFILO */}
+      {/* PROFILE BANNER */}
       <div className="card-panel prof-hero-card" style={{ marginBottom: 16 }}>
         <div className="prof-hero-top">
           <AvatarCircle name={displayName} url={profile?.avatar_url} size={84} />
@@ -1167,17 +1168,17 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
             )}
             {memberSince && (
               <div style={{ color: "#64748b", fontSize: "0.78rem", marginTop: 2 }}>
-                Membro dal {memberSince}
+                Member since {memberSince}
               </div>
             )}
             <div className="prof-bio-text">
-              {(profile?.bio || "").trim() || "Nessuna bio impostata."}
+              {(profile?.bio || "").trim() || "No bio set."}
             </div>
           </div>
         </div>
       </div>
 
-      {/* KPI GLOBALI */}
+      {/* GLOBAL KPIS */}
       <div
         className="kpi-grid"
         style={{
@@ -1185,25 +1186,25 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
         }}
       >
         <div className="kpi-box">
-          <div className="kpi-label">Winrate Globale</div>
+          <div className="kpi-label">Global Winrate</div>
           <div className="kpi-val" style={{ color: "#7ee787" }}>
             {stats.totalMatches > 0 ? `${stats.globalWr.toFixed(1)}%` : "—"}
           </div>
           <div className="prof-kpi-sub">
-            {stats.totalWins}V / {stats.totalMatches}P
+            {stats.totalWins}W / {stats.totalMatches}M
           </div>
         </div>
 
         <div className="kpi-box">
-          <div className="kpi-label">Partite Totali</div>
+          <div className="kpi-label">Total Matches</div>
           <div className="kpi-val">{stats.totalMatches}</div>
           <div className="prof-kpi-sub">
-            {stats.personalMatches} pers. · {stats.groupMatches} gruppi
+            {stats.personalMatches} pers. · {stats.groupMatches} groups
           </div>
         </div>
 
         <div className="kpi-box">
-          <div className="kpi-label">Mazzo Preferito</div>
+          <div className="kpi-label">Favorite Deck</div>
           <div className="kpi-val" style={{ fontSize: "1.1rem" }}>
             {stats.favDeckName}
           </div>
@@ -1212,16 +1213,16 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
 
         {isMe && (
           <div className="kpi-box">
-            <div className="kpi-label">Amici</div>
+            <div className="kpi-label">Friends</div>
             <div className="kpi-val">{friends.length}</div>
             <div className="prof-kpi-sub">
-              {incomingCount > 0 ? `${incomingCount} richieste in attesa` : "Connessi"}
+              {incomingCount > 0 ? `${incomingCount} pending requests` : "Connected"}
             </div>
           </div>
         )}
       </div>
 
-      {/* SOTTO-SCHEDE */}
+      {/* SUB-TABS */}
       <div className="toolbar-row" style={{ marginBottom: 16 }}>
         <div className="seg-toggle">
           <button
@@ -1229,14 +1230,14 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
             className={`seg-btn ${activeSubTab === "showcase" ? "active" : ""}`}
             onClick={() => setActiveSubTab("showcase")}
           >
-            <Sparkles size={14} /> Vetrina
+            <Sparkles size={14} /> Showcase
           </button>
           <button
             type="button"
             className={`seg-btn ${activeSubTab === "decks" ? "active" : ""}`}
             onClick={() => setActiveSubTab("decks")}
           >
-            <Layers size={14} /> Mazzi Pubblici ({publicDecks.length})
+            <Layers size={14} /> Public Decks ({publicDecks.length})
           </button>
           <button
             type="button"
@@ -1251,7 +1252,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
               className={`seg-btn ${activeSubTab === "friends" ? "active" : ""}`}
               onClick={() => setActiveSubTab("friends")}
             >
-              <Users size={14} /> Amici ({friends.length}
+              <Users size={14} /> Friends ({friends.length}
               {incomingCount > 0 ? ` · +${incomingCount}` : ""})
             </button>
           )}
@@ -1259,11 +1260,11 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
       </div>
 
       {loading ? (
-        <p style={{ color: "var(--muted)" }}>Caricamento profilo...</p>
+        <p style={{ color: "var(--muted)" }}>Loading profile...</p>
       ) : activeSubTab === "showcase" ? (
-        /* TAB 1: VETRINA CARTE PREFERITE (4 SLOT) */
+        /* TAB 1: FAVORITE CARDS SHOWCASE (4 SLOTS) */
         <div className="card-panel">
-          <h3 style={{ marginBottom: 14 }}>Vetrina Carte Preferite</h3>
+          <h3 style={{ marginBottom: 14 }}>Favorite Cards Showcase</h3>
           <div className="prof-showcase-grid">
             {showcaseSlots.map((card, idx) => (
               <div key={idx} className={`prof-showcase-slot ${card?.foil ? "is-foil" : ""}`}>
@@ -1305,12 +1306,12 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                           style={{ flex: 1 }}
                           onClick={() => setFlexSlotToEdit(idx)}
                         >
-                          Cambia
+                          Change
                         </button>
                         <button
                           type="button"
                           className="qty-btn"
-                          title="Rimuovi dalla vetrina"
+                          title="Remove from showcase"
                           style={{ color: "#f87171" }}
                           onClick={() => handleRemoveShowcaseSlot(idx)}
                         >
@@ -1321,14 +1322,14 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                   </>
                 ) : (
                   <div className="prof-empty-slot">
-                    <span style={{ color: "var(--muted)", fontSize: "0.84rem" }}>Slot vuoto</span>
+                    <span style={{ color: "var(--muted)", fontSize: "0.84rem" }}>Empty slot</span>
                     {isMe && (
                       <button
                         type="button"
                         className="btn primary btn-compact"
                         onClick={() => setFlexSlotToEdit(idx)}
                       >
-                        <Plus size={14} /> Aggiungi
+                        <Plus size={14} /> Add
                       </button>
                     )}
                   </div>
@@ -1338,19 +1339,19 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
           </div>
         </div>
       ) : activeSubTab === "decks" ? (
-        /* TAB 2: MAZZI PUBBLICI */
+        /* TAB 2: PUBLIC DECKS */
         <div className="card-panel">
           <h3 style={{ marginBottom: 14 }}>
             {isMe
-              ? `I Miei Mazzi Pubblici (${publicDecks.length})`
-              : `Mazzi Pubblici di ${displayName} (${publicDecks.length})`}
+              ? `My Public Decks (${publicDecks.length})`
+              : `${displayName}'s Public Decks (${publicDecks.length})`}
           </h3>
 
           {publicDecks.length === 0 ? (
             <p style={{ color: "var(--muted)" }}>
               {isMe
-                ? "Non hai ancora reso pubblico nessun mazzo. Puoi attivarli dalla sezione Mazzi."
-                : `${displayName} non ha ancora mazzi pubblici.`}
+                ? "You haven't made any decks public yet. You can enable them from the Decks section."
+                : `${displayName} has no public decks yet.`}
             </p>
           ) : (
             <div className="prof-decks-grid">
@@ -1375,7 +1376,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                     </div>
                     {d.matches > 0 && (
                       <div style={{ fontSize: "0.82rem", color: "#cbd5e1", textAlign: "left" }}>
-                        {d.matches} partite ({d.wins}W - {d.matches - d.wins}L) ·{" "}
+                        {d.matches} matches ({d.wins}W - {d.matches - d.wins}L) ·{" "}
                         <strong style={{ color: "#7ee787" }}>{d.wr.toFixed(1)}%</strong>
                       </div>
                     )}
@@ -1386,14 +1387,14 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
           )}
         </div>
       ) : activeSubTab === "wishlist" ? (
-        /* TAB 3: WISHLIST CON DRAG & DROP */
+        /* TAB 3: WISHLIST WITH DRAG & DROP */
         <div className="card-panel">
           <div className="toolbar-row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
             <div>
               <h3>Wishlist</h3>
               {isMe && wishlist.length > 1 && (
                 <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
-                  Trascina le righe per cambiare l&apos;ordine di priorità. Clicca su una carta per i dettagli.
+                  Drag rows to change priority order. Click a card for details.
                 </div>
               )}
             </div>
@@ -1403,7 +1404,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                 className="btn primary btn-compact"
                 onClick={() => setShowAddWishlist(true)}
               >
-                <Plus size={14} /> Aggiungi carta
+                <Plus size={14} /> Add Card
               </button>
             )}
           </div>
@@ -1411,8 +1412,8 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
           {wishlist.length === 0 ? (
             <p style={{ color: "var(--muted)" }}>
               {isMe
-                ? "La tua Wishlist è vuota. Aggiungi le carte che stai cercando!"
-                : `${displayName} non ha carte in Wishlist.`}
+                ? "Your Wishlist is empty. Add the cards you're looking for!"
+                : `${displayName} has no cards in their Wishlist.`}
             </p>
           ) : (
             <div className="lb-list">
@@ -1432,7 +1433,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                   {isMe && (
                     <span
                       className="prof-drag-handle"
-                      title="Trascina per riordinare"
+                      title="Drag to reorder"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <GripVertical size={16} />
@@ -1457,7 +1458,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                     <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
                       {[item.set_name, item.collector_number ? `#${item.collector_number}` : ""]
                         .filter(Boolean)
-                        .join(" · ") || "Qualsiasi edizione"}
+                        .join(" · ") || "Any edition"}
                     </div>
                   </div>
 
@@ -1465,7 +1466,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                     <button
                       type="button"
                       className="qty-btn"
-                      title="Rimuovi dalla Wishlist"
+                      title="Remove from Wishlist"
                       style={{ color: "#f87171" }}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -1481,11 +1482,11 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
           )}
         </div>
       ) : (
-        /* TAB 4: AMICI & RICHIESTE (SOLO SUL PROPRIO PROFILO) */
+        /* TAB 4: FRIENDS & REQUESTS (OWN PROFILE ONLY) */
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {requests.length > 0 && (
             <div className="card-panel">
-              <h3 style={{ marginBottom: 12 }}>Richieste di Amicizia ({requests.length})</h3>
+              <h3 style={{ marginBottom: 12 }}>Friend Requests ({requests.length})</h3>
               <div className="lb-list">
                 {requests.map((r) => (
                   <div key={r.friendshipId} className="lb-row">
@@ -1493,7 +1494,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontWeight: 700 }}>{r.nickname}</div>
                       <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
-                        {r.isIncoming ? "Richiesta ricevuta" : "Richiesta inviata (in attesa)"}
+                        {r.isIncoming ? "Incoming request" : "Sent request (pending)"}
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 6 }}>
@@ -1503,7 +1504,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                           className="btn primary btn-compact"
                           onClick={() => handleAcceptRequest(r)}
                         >
-                          <Check size={14} /> Accetta
+                          <Check size={14} /> Accept
                         </button>
                       )}
                       <button
@@ -1512,7 +1513,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                         style={{ color: "#f87171", borderColor: "rgba(248,113,113,0.35)" }}
                         onClick={() => handleDeleteFriendship(r.friendshipId)}
                       >
-                        {r.isIncoming ? "Rifiuta" : "Annulla"}
+                        {r.isIncoming ? "Decline" : "Cancel"}
                       </button>
                     </div>
                   </div>
@@ -1522,10 +1523,10 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
           )}
 
           <div className="card-panel">
-            <h3 style={{ marginBottom: 12 }}>I Miei Amici ({friends.length})</h3>
+            <h3 style={{ marginBottom: 12 }}>My Friends ({friends.length})</h3>
             {friends.length === 0 ? (
               <p style={{ color: "var(--muted)" }}>
-                Non hai ancora amici connessi. Puoi cercarli dalla sezione Esplora.
+                You don&apos;t have any connected friends yet. You can find them in the Explore section.
               </p>
             ) : (
               <div className="lb-list">
@@ -1557,7 +1558,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                           setViewingUserId(f.userId);
                         }}
                       >
-                        Visita profilo
+                        Visit Profile
                       </button>
                       <button
                         type="button"
@@ -1566,11 +1567,11 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                         onClick={() =>
                           handleDeleteFriendship(
                             f.friendshipId,
-                            `Vuoi rimuovere ${f.nickname} dagli amici?`
+                            `Remove ${f.nickname} from your friends?`
                           )
                         }
                       >
-                        Rimuovi
+                        Remove
                       </button>
                     </div>
                   </div>
@@ -1581,7 +1582,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
         </div>
       )}
 
-      {/* MODALI */}
+      {/* MODALS */}
       {showEditProfile && (
         <EditProfileModal
           userId={userId}
@@ -1593,8 +1594,8 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
 
       {flexSlotToEdit !== null && (
         <ScryfallCardPickerModal
-          title="Cerca Carta per la Vetrina"
-          confirmLabel="Metti in vetrina"
+          title="Search Card for Showcase"
+          confirmLabel="Add to Showcase"
           onClose={() => setFlexSlotToEdit(null)}
           onSelect={(cardObj) => handleSaveShowcaseSlot(flexSlotToEdit, cardObj)}
         />
@@ -1602,8 +1603,8 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
 
       {showAddWishlist && (
         <ScryfallCardPickerModal
-          title="Aggiungi Carta alla Wishlist"
-          confirmLabel="Aggiungi alla Wishlist"
+          title="Add Card to Wishlist"
+          confirmLabel="Add to Wishlist"
           onClose={() => setShowAddWishlist(false)}
           onSelect={handleAddWishlistCard}
         />

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import CardDetailModal from "./CardDetailModal";
+
 const BOOSTER_LABELS = {
   collector_only: { text: "COLLECTOR", color: "#c084fc" },
   play_only: { text: "PLAY", color: "#7c93b8" },
@@ -116,7 +117,7 @@ export default function ExpansionView({ setCode, setName, ownedItems, onBack }) 
           }
         }
       } catch {
-        // ignora errori di cache
+        // ignore cache errors
       }
 
       try {
@@ -164,7 +165,7 @@ export default function ExpansionView({ setCode, setName, ownedItems, onBack }) 
         try {
           localStorage.setItem(cacheKey, JSON.stringify(enriched));
         } catch {
-          // ignora quota piena
+          // ignore full quota
         }
         if (!cancelled) {
           setCards(enriched);
@@ -172,7 +173,7 @@ export default function ExpansionView({ setCode, setName, ownedItems, onBack }) 
         }
       } catch (err) {
         if (!cancelled) {
-          setError(`Errore caricamento espansione: ${err.message}`);
+          setError(`Error loading set: ${err.message}`);
           setLoading(false);
         }
       }
@@ -213,12 +214,12 @@ export default function ExpansionView({ setCode, setName, ownedItems, onBack }) 
       <div className="toolbar-row" style={{ justifyContent: "space-between" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <button type="button" className="btn" onClick={onBack}>
-            <ArrowLeft size={16} /> Collezione
+            <ArrowLeft size={16} /> Collection
           </button>
           <div>
             <h2 style={{ fontSize: "1.3rem" }}>{setName} ({setCode})</h2>
             <p style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
-              Completamento: <strong>{stats.owned} / {stats.total} ({stats.pct}%)</strong>
+              Completion: <strong>{stats.owned} / {stats.total} ({stats.pct}%)</strong>
             </p>
           </div>
         </div>
@@ -227,24 +228,24 @@ export default function ExpansionView({ setCode, setName, ownedItems, onBack }) 
       <div className="toolbar-row">
         <input
           className="input"
-          placeholder="Filtra per nome o numero..."
+          placeholder="Filter by name or number..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <select className="select-input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="all">Tutte le carte</option>
-          <option value="owned">Solo possedute</option>
-          <option value="missing">Solo mancanti</option>
+          <option value="all">All cards</option>
+          <option value="owned">Owned only</option>
+          <option value="missing">Missing only</option>
         </select>
         <select className="select-input" value={boosterFilter} onChange={(e) => setBoosterFilter(e.target.value)}>
-          <option value="all">Tutte le bustine</option>
+          <option value="all">All boosters</option>
           <option value="in_play">Play Booster</option>
-          <option value="collector_only">Solo Collector Booster</option>
-          <option value="other">Promo / Altri prodotti</option>
+          <option value="collector_only">Collector Booster only</option>
+          <option value="other">Promo / Other products</option>
         </select>
       </div>
 
-      {loading && <p style={{ color: "var(--muted)" }}>Caricamento carte e dati bustine da Scryfall + MTGJSON...</p>}
+      {loading && <p style={{ color: "var(--muted)" }}>Loading cards and booster data from Scryfall + MTGJSON...</p>}
       {error && <p className="status-msg err">{error}</p>}
 
       {!loading && !error && (
@@ -278,12 +279,11 @@ export default function ExpansionView({ setCode, setName, ownedItems, onBack }) 
                     </span>
                   )}
                 </div>
-                <div className="tile-name" title={c.name}>{c.name}
-                </div>
+                <div className="tile-name" title={c.name}>{c.name}</div>
                 <div className="tile-meta">
                   <span style={{ color: "var(--muted)" }}>#{c.cn}</span>
                   <span style={{ fontWeight: 700, color: owned ? "#7ee787" : "var(--muted)" }}>
-                    {owned ? `${owned.qty}x` : "Mancante"}
+                    {owned ? `${owned.qty}x` : "Missing"}
                   </span>
                 </div>
               </div>
@@ -291,7 +291,8 @@ export default function ExpansionView({ setCode, setName, ownedItems, onBack }) 
           })}
         </div>
       )}
-    {selectedCard && (
+
+      {selectedCard && (
         <CardDetailModal card={selectedCard} onClose={() => setSelectedCard(null)} />
       )}
     </div>

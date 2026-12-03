@@ -6,7 +6,7 @@ import {
   downloadCollectionTxt,
 } from "../lib/exportCollection";
 
-export default function ExportDropdown({ items, baseName, label = "Esporta", compact = false }) {
+export default function ExportDropdown({ items, baseName, label = "Export", compact = false }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const wrapRef = useRef(null);
@@ -48,7 +48,7 @@ export default function ExportDropdown({ items, baseName, label = "Esporta", com
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        title="Esporta come testo o CSV"
+        title="Export as text or CSV"
       >
         <Download size={compact ? 14 : 16} />
         <span>{label}</span>
@@ -58,7 +58,7 @@ export default function ExportDropdown({ items, baseName, label = "Esporta", com
         <div className="export-dd-menu" onClick={(e) => e.stopPropagation()}>
           <button type="button" className="export-dd-item" onClick={handleCopy}>
             {copied ? <Check size={14} color="#4ade80" /> : <Copy size={14} />}
-            <span>{copied ? "Copiato!" : "Copia come testo"}</span>
+            <span>{copied ? "Copied!" : "Copy as text"}</span>
           </button>
           <button
             type="button"
@@ -69,7 +69,7 @@ export default function ExportDropdown({ items, baseName, label = "Esporta", com
             }}
           >
             <FileText size={14} />
-            <span>Scarica .TXT</span>
+            <span>Download .TXT</span>
           </button>
           <button
             type="button"
@@ -80,7 +80,7 @@ export default function ExportDropdown({ items, baseName, label = "Esporta", com
             }}
           >
             <FileSpreadsheet size={14} />
-            <span>Scarica .CSV</span>
+            <span>Download .CSV</span>
           </button>
         </div>
       )}

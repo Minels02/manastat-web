@@ -153,7 +153,7 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
       const content = await file.text();
       const entries = parseCollectionCsv(content);
       if (!entries.length) {
-        setStatus({ msg: "Nessuna carta valida trovata nel file CSV.", type: "err" });
+        setStatus({ msg: "No valid cards found in the CSV file.", type: "err" });
         return;
       }
       const normalized = entries.map((ent) => {
@@ -166,9 +166,9 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
         return line;
       });
       setText(normalized.join("\n"));
-      setStatus({ msg: `Caricate ${entries.length} righe dal CSV. Clicca "Importa nella Collezione" per confermare.`, type: "ok" });
+      setStatus({ msg: `Loaded ${entries.length} rows from CSV. Click "Import to Collection" to confirm.`, type: "ok" });
     } catch (err) {
-      setStatus({ msg: `Errore lettura CSV: ${err.message}`, type: "err" });
+      setStatus({ msg: `Error reading CSV: ${err.message}`, type: "err" });
     } finally {
       e.target.value = "";
     }
@@ -177,13 +177,13 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
   async function handleImport() {
     const entries = parseCollectionText(text);
     if (!entries.length) {
-      setStatus({ msg: "Incolla almeno una carta valida o carica un CSV.", type: "err" });
+      setStatus({ msg: "Paste at least one valid card or upload a CSV.", type: "err" });
       return;
     }
 
     setImporting(true);
     setProgress({ cur: 0, total: entries.length });
-    setStatus({ msg: "Risoluzione carte su Scryfall...", type: "" });
+    setStatus({ msg: "Resolving cards on Scryfall...", type: "" });
 
     const resolved = [];
     const notFound = [];
@@ -194,7 +194,7 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
         const chunk = entries.slice(start, start + batchSize);
         const doneCount = Math.min(start + chunk.length, entries.length);
         setProgress({ cur: doneCount, total: entries.length });
-        setStatus({ msg: `Risoluzione su Scryfall (${doneCount}/${entries.length})...`, type: "" });
+        setStatus({ msg: `Resolving on Scryfall (${doneCount}/${entries.length})...`, type: "" });
 
         const idToEntries = new Map();
         const identifiers = [];
@@ -233,7 +233,7 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
           }
         }
 
-        // Fallback solo per nome se (set + collector_number) non ha trovato nulla
+        // Name-only fallback if (set + collector_number) found nothing
         const fallback = [];
         for (const [k, ents] of idToEntries.entries()) {
           if (!matchedKeys.has(k)) {
@@ -276,13 +276,13 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
       }
 
       if (!resolved.length) {
-        setStatus({ msg: "Nessuna carta riconosciuta su Scryfall.", type: "err" });
+        setStatus({ msg: "No cards recognized on Scryfall.", type: "err" });
         setImporting(false);
         return;
       }
 
-      // Accorpa duplicati (stesso scryfall_id + foil) e somma alle copie già su Supabase
-      setStatus({ msg: "Salvataggio su Supabase in corso...", type: "" });
+      // Merge duplicates (same scryfall_id + foil) and add to existing copies on Supabase
+      setStatus({ msg: "Saving to Supabase...", type: "" });
 
       const merged = new Map();
       for (const row of resolved) {
@@ -320,12 +320,12 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
       }
 
       const totalCopies = resolved.reduce((acc, r) => acc + r.quantity, 0);
-      const nfMsg = notFound.length ? ` · Non trovate: ${notFound.length}` : "";
-      setStatus({ msg: `Importate ${totalCopies} carte (${payload.length} stampe)${nfMsg}`, type: "ok" });
+      const nfMsg = notFound.length ? ` · Not found: ${notFound.length}` : "";
+      setStatus({ msg: `Imported ${totalCopies} cards (${payload.length} printings)${nfMsg}`, type: "ok" });
       onSaved?.();
       setTimeout(() => onClose(), 900);
     } catch (err) {
-      setStatus({ msg: `Errore importazione: ${err.message}`, type: "err" });
+      setStatus({ msg: `Import error: ${err.message}`, type: "err" });
     } finally {
       setImporting(false);
     }
@@ -337,7 +337,7 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
     <div className="modal-backdrop" onClick={() => !importing && onClose()}>
       <div className="modal-box modal-import" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>Importa Collezione (Moxfield / ManaBox / CSV)</h3>
+          <h3>Import Collection (Moxfield / ManaBox / CSV)</h3>
           <button type="button" className="modal-close-inline" onClick={() => !importing && onClose()}>
             <X size={18} />
           </button>
@@ -345,7 +345,7 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
           <span style={{ color: "var(--muted)", fontSize: "0.86rem" }}>
-            Incolla una lista (es. <code>2x Rhystic Study (WOT) 25 *F*</code>) oppure carica un file <code>.csv</code>.
+            Paste a list (e.g. <code>2x Rhystic Study (WOT) 25 *F*</code>) or upload a <code>.csv</code> file.
           </span>
           <button
             type="button"
@@ -353,7 +353,7 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
             disabled={importing}
             onClick={() => fileRef.current?.click()}
           >
-            <Upload size={15} /> Carica file .CSV
+            <Upload size={15} /> Upload .CSV file
           </button>
           <input
             ref={fileRef}
@@ -381,9 +381,9 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
         {status.msg && <p className={`status-msg ${status.type}`}>{status.msg}</p>}
 
         <div className="modal-footer">
-          <button type="button" className="btn" onClick={onClose} disabled={importing}>Annulla</button>
+          <button type="button" className="btn" onClick={onClose} disabled={importing}>Cancel</button>
           <button type="button" className="btn primary" onClick={handleImport} disabled={importing}>
-            {importing ? `Importazione (${pct}%)...` : "Importa nella Collezione"}
+            {importing ? `Importing (${pct}%)...` : "Import to Collection"}
           </button>
         </div>
       </div>

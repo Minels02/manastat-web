@@ -11,20 +11,20 @@ const FORMATS = [
   'Legacy',
   'Vintage',
   'Limited',
-  'Altro',
+  'Other',
 ];
 
 const CATEGORY_ORDER = [
-  'Comandante',
-  'Creature',
-  'Planeswalker',
-  'Artefatti',
-  'Incantesimi',
-  'Istantanee',
-  'Stregonerie',
-  'Battaglie',
-  'Terre',
-  'Altro',
+  'Commander',
+  'Creatures',
+  'Planeswalkers',
+  'Artifacts',
+  'Enchantments',
+  'Instants',
+  'Sorceries',
+  'Battles',
+  'Lands',
+  'Other',
 ];
 
 const RECENT_PROFILES_KEY = 'manastat_web_recent_profiles_v1';
@@ -46,22 +46,22 @@ function saveRecent(key, item, max = 10) {
   try {
     localStorage.setItem(key, JSON.stringify(list.slice(0, max)));
   } catch {
-    // ignora errori quota
+    // ignore quota errors
   }
 }
 
 function getCardCategory(card) {
-  if (card.is_commander) return 'Comandante';
+  if (card.is_commander) return 'Commander';
   const tl = String(card.type_line || '').toLowerCase();
-  if (tl.includes('creature')) return 'Creature';
-  if (tl.includes('planeswalker')) return 'Planeswalker';
-  if (tl.includes('battle')) return 'Battaglie';
-  if (tl.includes('instant')) return 'Istantanee';
-  if (tl.includes('sorcery')) return 'Stregonerie';
-  if (tl.includes('enchantment')) return 'Incantesimi';
-  if (tl.includes('artifact')) return 'Artefatti';
-  if (tl.includes('land')) return 'Terre';
-  return 'Altro';
+  if (tl.includes('creature')) return 'Creatures';
+  if (tl.includes('planeswalker')) return 'Planeswalkers';
+  if (tl.includes('battle')) return 'Battles';
+  if (tl.includes('instant')) return 'Instants';
+  if (tl.includes('sorcery')) return 'Sorceries';
+  if (tl.includes('enchantment')) return 'Enchantments';
+  if (tl.includes('artifact')) return 'Artifacts';
+  if (tl.includes('land')) return 'Lands';
+  return 'Other';
 }
 
 function toNormalImage(url) {
@@ -195,7 +195,7 @@ function PlayerAvatar({ url, name, size = 44 }) {
   );
 }
 
-/* ===== MODALE DETTAGLIO CARTA (SOLA LETTURA PER VETRINA / WISHLIST) ===== */
+/* ===== CARD DETAIL MODAL (READ-ONLY FOR SHOWCASE / WISHLIST) ===== */
 function ReadonlyCardModal({ item, onClose }) {
   const [scCard, setScCard] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -207,7 +207,7 @@ function ReadonlyCardModal({ item, onClose }) {
       try {
         let found = null;
 
-        // 1. Prova da scryfall_id esplicito o estratto dall'URL immagine Scryfall
+        // 1. Try explicit scryfall_id or extract UUID from Scryfall image URL
         const rawImg = String(item.card_image_url || item.image_url || '');
         const uuidMatch = rawImg.match(
           /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i
@@ -221,7 +221,7 @@ function ReadonlyCardModal({ item, onClose }) {
           if (res.ok) found = await res.json();
         }
 
-        // 2. Prova con set_code / set + collector_number
+        // 2. Try set_code / set + collector_number
         const setCode = String(item.set_code || item.set || '').trim().toLowerCase();
         const colNum = String(item.collector_number || '').trim();
         if (!found && setCode && colNum) {
@@ -231,7 +231,7 @@ function ReadonlyCardModal({ item, onClose }) {
           if (res.ok) found = await res.json();
         }
 
-        // 3. Prova cercando tra tutte le ristampe usando set_name e/o collector_number
+        // 3. Try searching all prints using set_name and/or collector_number
         const targetSetName = String(item.set_name || '').trim().toLowerCase();
         if (!found && item.name && (targetSetName || colNum)) {
           const res = await fetch(
@@ -259,7 +259,7 @@ function ReadonlyCardModal({ item, onClose }) {
           }
         }
 
-        // 4. Ultimo fallback: nome esatto
+        // 4. Final fallback: exact name
         if (!found && item.name) {
           const setPart = setCode ? `&set=${encodeURIComponent(setCode)}` : '';
           const res = await fetch(
@@ -270,7 +270,7 @@ function ReadonlyCardModal({ item, onClose }) {
 
         if (!cancelled && found) setScCard(found);
       } catch {
-        // ignora
+        // ignore
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -327,7 +327,7 @@ function ReadonlyCardModal({ item, onClose }) {
               {img ? (
                 <img src={img} alt={item.name} className="ms-card-detail-img" />
               ) : (
-                <div className="ms-hover-placeholder">Nessuna immagine</div>
+                <div className="ms-hover-placeholder">No image</div>
               )}
               {isFoil && <span className="foil-badge">FOIL</span>}
             </div>
@@ -335,23 +335,23 @@ function ReadonlyCardModal({ item, onClose }) {
 
           <div className="ms-card-detail-info">
             {loading ? (
-              <p className="ms-muted">Caricamento dettagli da Scryfall...</p>
+              <p className="ms-muted">Loading details from Scryfall...</p>
             ) : (
               <>
                 <div className="detail-prices">
                   <div className="price-chip">
-                    <span>Normale</span>
-                    <strong>{scCard?.prices?.eur ? `€ ${scCard.prices.eur}` : 'N/D'}</strong>
+                    <span>Regular</span>
+                    <strong>{scCard?.prices?.eur ? `€ ${scCard.prices.eur}` : 'N/A'}</strong>
                   </div>
                   <div className="price-chip foil">
                     <span>Foil</span>
                     <strong>
-                      {scCard?.prices?.eur_foil ? `€ ${scCard.prices.eur_foil}` : 'N/D'}
+                      {scCard?.prices?.eur_foil ? `€ ${scCard.prices.eur_foil}` : 'N/A'}
                     </strong>
                   </div>
                 </div>
                 <div className="ms-oracle-box">
-                  <p className="ms-oracle-text">{oracle || 'Nessun testo Oracle disponibile.'}</p>
+                  <p className="ms-oracle-text">{oracle || 'No Oracle text available.'}</p>
                 </div>
               </>
             )}
@@ -362,7 +362,7 @@ function ReadonlyCardModal({ item, onClose }) {
   );
 }
 
-/* ===== VISTA MAZZO PUBBLICO (SOLA LETTURA) ===== */
+/* ===== PUBLIC DECK VIEW (READ-ONLY) ===== */
 function PublicDeckView({ deck, ownerProfile, onBack, onOpenOwner }) {
   const [cards, setCards] = useState([]);
   const [stats, setStats] = useState({ matches: 0, wins: 0 });
@@ -440,7 +440,7 @@ function PublicDeckView({ deck, ownerProfile, onBack, onOpenOwner }) {
       const list = groups
         .get(cat)
         .slice()
-        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'it'));
+        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'en'));
       const count = list.reduce((s, c) => s + Math.max(1, Number(c.quantity || 1)), 0);
       return { category: cat, count, list };
     });
@@ -453,7 +453,7 @@ function PublicDeckView({ deck, ownerProfile, onBack, onOpenOwner }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // ignora
+      // ignore
     }
   }
 
@@ -463,7 +463,7 @@ function PublicDeckView({ deck, ownerProfile, onBack, onOpenOwner }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${String(deck.name || 'mazzo').replace(/[^a-z0-9_-]+/gi, '_')}.txt`;
+    a.download = `${String(deck.name || 'deck').replace(/[^a-z0-9_-]+/gi, '_')}.txt`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -475,7 +475,7 @@ function PublicDeckView({ deck, ownerProfile, onBack, onOpenOwner }) {
     <div className="ms-page">
       <div className="ms-detail-topbar">
         <button type="button" className="ms-btn-ghost" onClick={onBack}>
-          ← Torna indietro
+          ← Back
         </button>
         <div className="ms-header-actions">
           {ownerProfile && (
@@ -484,7 +484,7 @@ function PublicDeckView({ deck, ownerProfile, onBack, onOpenOwner }) {
               className="ms-btn-ghost"
               onClick={() => onOpenOwner(ownerProfile)}
             >
-              Profilo di {ownerProfile.nickname || 'Giocatore'}
+              {ownerProfile.nickname || 'Player'}&apos;s Profile
             </button>
           )}
           <button
@@ -493,7 +493,7 @@ function PublicDeckView({ deck, ownerProfile, onBack, onOpenOwner }) {
             onClick={handleDownloadList}
             disabled={cards.length === 0}
           >
-            Scarica .txt
+            Download .txt
           </button>
           <button
             type="button"
@@ -501,7 +501,7 @@ function PublicDeckView({ deck, ownerProfile, onBack, onOpenOwner }) {
             onClick={handleCopyList}
             disabled={cards.length === 0}
           >
-            {copied ? 'Lista copiata!' : 'Copia lista'}
+            {copied ? 'List Copied!' : 'Copy List'}
           </button>
         </div>
       </div>
@@ -524,14 +524,14 @@ function PublicDeckView({ deck, ownerProfile, onBack, onOpenOwner }) {
             <ColorIdentityPips colors={commanderCi} size={21} />
           </div>
           <div className="ms-detail-hero-meta">
-            <span className="ms-format-badge">{deck.type || 'Altro'}</span>
-            <span className="ms-count-pill">{totalCards} carte</span>
+            <span className="ms-format-badge">{deck.type || 'Other'}</span>
+            <span className="ms-count-pill">{totalCards} cards</span>
             {ownerProfile?.nickname && (
-              <span className="ms-muted">di {ownerProfile.nickname}</span>
+              <span className="ms-muted">by {ownerProfile.nickname}</span>
             )}
             {stats.matches > 0 && (
               <span className="ms-deck-stats">
-                {stats.wins}V - {losses}S{' '}
+                {stats.wins}W - {losses}L{' '}
                 <strong className={wr >= 50 ? 'ms-text-green' : 'ms-text-red'}>
                   ({wr.toFixed(1)}%)
                 </strong>
@@ -542,9 +542,9 @@ function PublicDeckView({ deck, ownerProfile, onBack, onOpenOwner }) {
       </section>
 
       {loading ? (
-        <div className="ms-empty-state">Caricamento lista carte...</div>
+        <div className="ms-empty-state">Loading card list...</div>
       ) : groupedCards.length === 0 ? (
-        <div className="ms-empty-state">Questo mazzo non contiene ancora carte pubblicate.</div>
+        <div className="ms-empty-state">This deck has no published cards yet.</div>
       ) : (
         <div className="ms-cards-tab-layout">
           <div className="ms-cards-main">
@@ -582,7 +582,7 @@ function PublicDeckView({ deck, ownerProfile, onBack, onOpenOwner }) {
 
           <aside className="ms-card-hover-sidebar">
             <div className="ms-panel ms-hover-box">
-              <div className="ms-section-mini-label">Anteprima carta</div>
+              <div className="ms-section-mini-label">Card Preview</div>
               {hoverCard ? (
                 <>
                   {toNormalImage(hoverCard.card_image_url || hoverCard.image_url) ? (
@@ -609,7 +609,7 @@ function PublicDeckView({ deck, ownerProfile, onBack, onOpenOwner }) {
                 </>
               ) : (
                 <div className="ms-hover-placeholder">
-                  Passa il mouse su una carta della lista per vederla qui.
+                  Hover over a card in the list to preview it here.
                 </div>
               )}
             </div>
@@ -620,7 +620,7 @@ function PublicDeckView({ deck, ownerProfile, onBack, onOpenOwner }) {
   );
 }
 
-/* ===== VISTA PROFILO PUBBLICO GIOCATORE ===== */
+/* ===== PUBLIC PLAYER PROFILE VIEW ===== */
 function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
   const [profile, setProfile] = useState(null);
   const [publicDecks, setPublicDecks] = useState([]);
@@ -633,7 +633,7 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
     personalMatches: 0,
     groupMatches: 0,
     favDeckName: '—',
-    favDeckSub: 'Nessuna partita',
+    favDeckSub: 'No matches',
     friendsCount: 0,
   });
   const [friendship, setFriendship] = useState(null);
@@ -738,7 +738,7 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
         const wr = totalM > 0 ? (totalW / totalM) * 100 : null;
 
         let favDeckName = '—';
-        let favDeckSub = 'Nessun mazzo pubblico';
+        let favDeckSub = 'No public decks';
         if (decksList.length > 0) {
           const best = decksList.reduce((acc, d) => {
             const am = agg[acc.id]?.matches || 0;
@@ -750,11 +750,11 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
           }, decksList[0]);
           const bm = agg[best.id]?.matches || 0;
           const bw = agg[best.id]?.wins || 0;
-          favDeckName = best.name || 'Mazzo';
+          favDeckName = best.name || 'Deck';
           favDeckSub =
             bm > 0
-              ? `${bm} partite · ${((bw / bm) * 100).toFixed(1)}% WR`
-              : best.type || 'Mazzo pubblico';
+              ? `${bm} matches · ${((bw / bm) * 100).toFixed(1)}% WR`
+              : best.type || 'Public deck';
         }
 
         setKpis({
@@ -790,12 +790,12 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
           status: 'pending',
         });
       } else if (friendship.status === 'accepted') {
-        if (!window.confirm(`Rimuovere ${profile?.nickname || 'questo giocatore'} dagli amici?`)) {
+        if (!window.confirm(`Remove ${profile?.nickname || 'this player'} from your friends?`)) {
           return;
         }
         await supabase.from('friendships').delete().eq('id', friendship.id);
       } else if (String(friendship.requester_id) === String(currentUserId)) {
-        if (!window.confirm('Annullare la richiesta di amicizia inviata?')) return;
+        if (!window.confirm('Cancel the sent friend request?')) return;
         await supabase.from('friendships').delete().eq('id', friendship.id);
       } else {
         await supabase
@@ -822,7 +822,7 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
   const memberSince = useMemo(() => {
     if (!profile?.created_at) return '';
     const d = new Date(profile.created_at);
-    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('it-IT');
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US');
   }, [profile?.created_at]);
 
   if (loading) {
@@ -830,10 +830,10 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
       <div className="ms-page">
         <div className="ms-detail-topbar">
           <button type="button" className="ms-btn-ghost" onClick={onBack}>
-            ← Torna a Esplora
+            ← Back to Explore
           </button>
         </div>
-        <div className="ms-empty-state">Caricamento profilo...</div>
+        <div className="ms-empty-state">Loading profile...</div>
       </div>
     );
   }
@@ -843,36 +843,36 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
       <div className="ms-page">
         <div className="ms-detail-topbar">
           <button type="button" className="ms-btn-ghost" onClick={onBack}>
-            ← Torna a Esplora
+            ← Back to Explore
           </button>
         </div>
-        <div className="ms-empty-state">Profilo non trovato.</div>
+        <div className="ms-empty-state">Profile not found.</div>
       </div>
     );
   }
 
-  let friendBtnLabel = '+ Aggiungi amico';
+  let friendBtnLabel = '+ Add Friend';
   let friendBtnClass = 'ms-btn-primary';
   if (friendship?.status === 'accepted') {
-    friendBtnLabel = '✓ Amici';
+    friendBtnLabel = '✓ Friends';
     friendBtnClass = 'ms-btn-friend-accepted';
   } else if (friendship && String(friendship.requester_id) === String(currentUserId)) {
-    friendBtnLabel = 'Richiesta inviata';
+    friendBtnLabel = 'Request Sent';
     friendBtnClass = 'ms-btn-ghost';
   } else if (friendship) {
-    friendBtnLabel = '✓ Accetta richiesta';
+    friendBtnLabel = '✓ Accept Request';
     friendBtnClass = 'ms-btn-friend-accept';
   }
 
   return (
     <div className="ms-page">
-      {/* Topbar: Torna a Esplora + Tasto Richiesta Amicizia in alto a destra */}
+      {/* Topbar: Back to Explore + Friend Request button on top right */}
       <div className="ms-detail-topbar">
         <button type="button" className="ms-btn-ghost" onClick={onBack}>
-          ← Torna a Esplora
+          ← Back to Explore
         </button>
         {isMe ? (
-          <span className="ms-format-badge">Il tuo profilo</span>
+          <span className="ms-format-badge">Your Profile</span>
         ) : (
           <button
             type="button"
@@ -885,24 +885,24 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
         )}
       </div>
 
-      {/* Hero Profilo stile ProfilePage */}
+      {/* Profile Hero */}
       <section className="ms-panel ms-pub-hero">
         <div className="ms-pub-avatar-ring">
           <PlayerAvatar url={profile.avatar_url} name={profile.nickname} size={78} />
         </div>
         <div className="ms-pub-hero-info">
-          <h1>{profile.nickname || 'Giocatore'}</h1>
-          {memberSince && <div className="ms-pub-since">Membro dal {memberSince}</div>}
+          <h1>{profile.nickname || 'Player'}</h1>
+          {memberSince && <div className="ms-pub-since">Member since {memberSince}</div>}
           <p className="ms-pub-bio">
-            {(profile.bio || '').trim() || 'Nessuna biografia inserita.'}
+            {(profile.bio || '').trim() || 'No bio added yet.'}
           </p>
         </div>
       </section>
 
-      {/* 4 KPI uguali a Il Mio Profilo */}
+      {/* 4 KPIs matching My Profile */}
       <section className="ms-pub-kpi-grid">
         <div className="ms-pub-kpi-card">
-          <span className="ms-kpi-label">Winrate Globale</span>
+          <span className="ms-kpi-label">Global Winrate</span>
           <strong
             className={`ms-kpi-value ${
               kpis.winrate === null
@@ -915,20 +915,20 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
             {kpis.winrate !== null ? `${kpis.winrate.toFixed(1)}%` : '—'}
           </strong>
           <span className="ms-kpi-sub">
-            {kpis.totalWins}V / {kpis.totalMatches}P
+            {kpis.totalWins}W / {kpis.totalMatches}M
           </span>
         </div>
 
         <div className="ms-pub-kpi-card">
-          <span className="ms-kpi-label">Partite Totali</span>
+          <span className="ms-kpi-label">Total Matches</span>
           <strong className="ms-kpi-value">{kpis.totalMatches}</strong>
           <span className="ms-kpi-sub">
-            {kpis.personalMatches} pers. · {kpis.groupMatches} gruppi
+            {kpis.personalMatches} pers. · {kpis.groupMatches} groups
           </span>
         </div>
 
         <div className="ms-pub-kpi-card">
-          <span className="ms-kpi-label">Mazzo Preferito</span>
+          <span className="ms-kpi-label">Favorite Deck</span>
           <strong className="ms-kpi-value ms-kpi-truncate" title={kpis.favDeckName}>
             {kpis.favDeckName}
           </strong>
@@ -936,27 +936,27 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
         </div>
 
         <div className="ms-pub-kpi-card">
-          <span className="ms-kpi-label">Amici</span>
+          <span className="ms-kpi-label">Friends</span>
           <strong className="ms-kpi-value">{kpis.friendsCount}</strong>
-          <span className="ms-kpi-sub">Connessi</span>
+          <span className="ms-kpi-sub">Connected</span>
         </div>
       </section>
 
-      {/* Tab a pillola come Il Mio Profilo */}
+      {/* Pill tabs matching My Profile */}
       <div className="ms-pub-tabs">
         <button
           type="button"
           className={`ms-pub-tab ${subTab === 'showcase' ? 'active' : ''}`}
           onClick={() => setSubTab('showcase')}
         >
-          Vetrina
+          Showcase
         </button>
         <button
           type="button"
           className={`ms-pub-tab ${subTab === 'decks' ? 'active' : ''}`}
           onClick={() => setSubTab('decks')}
         >
-          Mazzi Pubblici ({publicDecks.length})
+          Public Decks ({publicDecks.length})
         </button>
         <button
           type="button"
@@ -967,12 +967,12 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
         </button>
       </div>
 
-      {/* Contenuto Tab */}
+      {/* Tab Content */}
       {subTab === 'showcase' ? (
         <div>
-          <h3 className="ms-pub-section-title">Vetrina Carte Preferite</h3>
+          <h3 className="ms-pub-section-title">Favorite Cards Showcase</h3>
           {showcaseCards.length === 0 ? (
-            <div className="ms-empty-state">Nessuna carta in vetrina.</div>
+            <div className="ms-empty-state">No cards in showcase.</div>
           ) : (
             <div className="ms-pub-showcase-grid">
               {showcaseCards.map((c, idx) => {
@@ -1002,7 +1002,7 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
         </div>
       ) : subTab === 'decks' ? (
         publicDecks.length === 0 ? (
-          <div className="ms-empty-state">Questo giocatore non ha ancora pubblicato mazzi.</div>
+          <div className="ms-empty-state">This player hasn&apos;t published any decks yet.</div>
         ) : (
           <div className="ms-decks-grid">
             {publicDecks.map((d) => {
@@ -1036,14 +1036,14 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
                         <ColorIdentityPips colors={ci} size={16} />
                       </div>
                       <button type="button" className="ms-btn-card-open">
-                        Apri
+                        Open
                       </button>
                     </div>
                     <div className="ms-deck-card-bottom">
-                      <span className="ms-format-badge">{d.type || 'Altro'}</span>
+                      <span className="ms-format-badge">{d.type || 'Other'}</span>
                       {st.matches > 0 && (
                         <span className="ms-deck-stats">
-                          {st.wins}V - {losses}S{' '}
+                          {st.wins}W - {losses}L{' '}
                           <strong className={wr >= 50 ? 'ms-text-green' : 'ms-text-red'}>
                             ({wr.toFixed(1)}%)
                           </strong>
@@ -1057,7 +1057,7 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
           </div>
         )
       ) : wishlist.length === 0 ? (
-        <div className="ms-empty-state">La wishlist di questo giocatore è vuota.</div>
+        <div className="ms-empty-state">This player&apos;s wishlist is empty.</div>
       ) : (
         <div className="ms-deck-visual-grid">
           {wishlist.map((c, idx) => {
@@ -1096,7 +1096,7 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
   );
 }
 
-/* ===== PAGINA PRINCIPALE ESPLORA ===== */
+/* ===== MAIN EXPLORE PAGE ===== */
 export default function ExplorePage({ currentUserId }) {
   const [mode, setMode] = useState('players'); // players | decks
   const [query, setQuery] = useState('');
@@ -1112,13 +1112,13 @@ export default function ExplorePage({ currentUserId }) {
   const [recentProfiles, setRecentProfiles] = useState(() => loadRecents(RECENT_PROFILES_KEY));
   const [recentDecks, setRecentDecks] = useState(() => loadRecents(RECENT_DECKS_KEY));
 
-  // Navigazione interna: profilo aperto o mazzo aperto
+  // Internal navigation: opened profile or opened deck
   const [openProfileId, setOpenProfileId] = useState(null);
   const [openDeckState, setOpenDeckState] = useState(null); // { deck, ownerProfile, returnToProfileId }
 
   const showCommanderInput = formatFilter === 'Commander' || formatFilter === 'Brawl';
 
-  // Ricerca giocatori (solo quando si digita almeno 1 carattere)
+  // Search players (only when at least 1 character is typed)
   useEffect(() => {
     if (mode !== 'players') return;
     const q = query.trim();
@@ -1140,7 +1140,7 @@ export default function ExplorePage({ currentUserId }) {
         if (qErr) throw qErr;
         setPlayerResults(data || []);
       } catch (err) {
-        setError(err.message || 'Errore nella ricerca giocatori.');
+        setError(err.message || 'Error searching players.');
       } finally {
         setLoading(false);
       }
@@ -1149,7 +1149,7 @@ export default function ExplorePage({ currentUserId }) {
     return () => clearTimeout(t);
   }, [mode, query]);
 
-  // Ricerca mazzi pubblici (solo quando si digita o si sceglie un formato)
+  // Search public decks (only when typing or selecting a format)
   useEffect(() => {
     if (mode !== 'decks') return;
     const q = query.trim();
@@ -1202,7 +1202,7 @@ export default function ExplorePage({ currentUserId }) {
           setOwnersMap(map);
         }
       } catch (err) {
-        setError(err.message || 'Errore nella ricerca mazzi.');
+        setError(err.message || 'Error searching decks.');
       } finally {
         setLoading(false);
       }
@@ -1215,7 +1215,7 @@ export default function ExplorePage({ currentUserId }) {
     if (!prof?.id) return;
     saveRecent(RECENT_PROFILES_KEY, {
       id: prof.id,
-      nickname: prof.nickname || 'Giocatore',
+      nickname: prof.nickname || 'Player',
       bio: prof.bio || '',
       avatar_url: prof.avatar_url || '',
     });
@@ -1243,12 +1243,12 @@ export default function ExplorePage({ currentUserId }) {
 
     saveRecent(RECENT_DECKS_KEY, {
       id: fullDeck.id,
-      name: fullDeck.name || 'Senza nome',
-      type: fullDeck.type || 'Altro',
+      name: fullDeck.name || 'Untitled',
+      type: fullDeck.type || 'Other',
       bg_image_url: fullDeck.bg_image_url || '',
       bg_offset_y: fullDeck.bg_offset_y ?? 0.5,
       owner_id: fullDeck.owner_id,
-      owner_name: owner?.nickname || 'Giocatore',
+      owner_name: owner?.nickname || 'Player',
       cards_json: fullDeck.cards_json || [],
     });
     setRecentDecks(loadRecents(RECENT_DECKS_KEY));
@@ -1292,9 +1292,9 @@ export default function ExplorePage({ currentUserId }) {
     <div className="ms-page">
       <header className="ms-page-header">
         <div>
-          <h1>Esplora</h1>
+          <h1>Explore</h1>
           <p className="ms-muted">
-            Cerca giocatori della community o scopri i mazzi pubblici filtrati per formato e comandante.
+            Search community players or discover public decks filtered by format and commander.
           </p>
         </div>
         <div className="ms-view-toggle">
@@ -1306,7 +1306,7 @@ export default function ExplorePage({ currentUserId }) {
               setError('');
             }}
           >
-            Giocatori
+            Players
           </button>
           <button
             type="button"
@@ -1316,7 +1316,7 @@ export default function ExplorePage({ currentUserId }) {
               setError('');
             }}
           >
-            Mazzi Pubblici
+            Public Decks
           </button>
         </div>
       </header>
@@ -1327,8 +1327,8 @@ export default function ExplorePage({ currentUserId }) {
           className="ms-input ms-search-input"
           placeholder={
             mode === 'players'
-              ? 'Cerca giocatore per nickname...'
-              : 'Cerca mazzo pubblico per nome...'
+              ? 'Search player by nickname...'
+              : 'Search public deck by name...'
           }
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -1346,7 +1346,7 @@ export default function ExplorePage({ currentUserId }) {
                 }
               }}
             >
-              <option value="ALL">Tutti i formati</option>
+              <option value="ALL">All formats</option>
               {FORMATS.map((f) => (
                 <option key={f} value={f}>
                   {f}
@@ -1359,7 +1359,7 @@ export default function ExplorePage({ currentUserId }) {
                 type="text"
                 className="ms-input"
                 style={{ minWidth: 220 }}
-                placeholder="Filtra per Comandante (opzionale)..."
+                placeholder="Filter by Commander (optional)..."
                 value={commanderFilter}
                 onChange={(e) => setCommanderFilter(e.target.value)}
               />
@@ -1374,7 +1374,7 @@ export default function ExplorePage({ currentUserId }) {
         !isPlayerSearchActive ? (
           <div className="ms-panel">
             <div className="ms-panel-header">
-              <h3>Profili recenti</h3>
+              <h3>Recent Profiles</h3>
               {recentProfiles.length > 0 && (
                 <button
                   type="button"
@@ -1384,14 +1384,14 @@ export default function ExplorePage({ currentUserId }) {
                     setRecentProfiles([]);
                   }}
                 >
-                  Cancella recenti
+                  Clear Recent
                 </button>
               )}
             </div>
 
             {recentProfiles.length === 0 ? (
               <p className="ms-muted">
-                Inizia a scrivere nella barra sopra per cercare un giocatore.
+                Start typing in the bar above to search for a player.
               </p>
             ) : (
               <div className="ms-explore-players-grid">
@@ -1404,7 +1404,7 @@ export default function ExplorePage({ currentUserId }) {
                   >
                     <PlayerAvatar url={p.avatar_url} name={p.nickname} size={44} />
                     <div className="ms-player-result-info">
-                      <strong>{p.nickname || 'Giocatore'}</strong>
+                      <strong>{p.nickname || 'Player'}</strong>
                       {p.bio && <span className="ms-muted ms-kpi-truncate">{p.bio}</span>}
                     </div>
                   </button>
@@ -1413,9 +1413,9 @@ export default function ExplorePage({ currentUserId }) {
             )}
           </div>
         ) : loading ? (
-          <div className="ms-empty-state">Ricerca giocatori...</div>
+          <div className="ms-empty-state">Searching players...</div>
         ) : playerResults.length === 0 ? (
-          <div className="ms-empty-state">Nessun giocatore trovato per &ldquo;{query}&rdquo;.</div>
+          <div className="ms-empty-state">No players found for &ldquo;{query}&rdquo;.</div>
         ) : (
           <div className="ms-explore-players-grid">
             {playerResults.map((p) => (
@@ -1427,7 +1427,7 @@ export default function ExplorePage({ currentUserId }) {
               >
                 <PlayerAvatar url={p.avatar_url} name={p.nickname} size={46} />
                 <div className="ms-player-result-info">
-                  <strong>{p.nickname || 'Giocatore'}</strong>
+                  <strong>{p.nickname || 'Player'}</strong>
                   {p.bio && <span className="ms-muted ms-kpi-truncate">{p.bio}</span>}
                 </div>
               </button>
@@ -1437,7 +1437,7 @@ export default function ExplorePage({ currentUserId }) {
       ) : !isDeckSearchActive ? (
         <div className="ms-panel">
           <div className="ms-panel-header">
-            <h3>Mazzi visitati di recente</h3>
+            <h3>Recently Visited Decks</h3>
             {recentDecks.length > 0 && (
               <button
                 type="button"
@@ -1447,14 +1447,14 @@ export default function ExplorePage({ currentUserId }) {
                   setRecentDecks([]);
                 }}
               >
-                Cancella recenti
+                Clear Recent
               </button>
             )}
           </div>
 
           {recentDecks.length === 0 ? (
             <p className="ms-muted">
-              Scrivi un nome o seleziona un formato per cercare tra i mazzi pubblici.
+              Type a name or select a format to search public decks.
             </p>
           ) : (
             <div className="ms-decks-grid">
@@ -1485,12 +1485,12 @@ export default function ExplorePage({ currentUserId }) {
                           <ColorIdentityPips colors={ci} size={16} />
                         </div>
                         <button type="button" className="ms-btn-card-open">
-                          Apri
+                          Open
                         </button>
                       </div>
                       <div className="ms-deck-card-bottom">
-                        <span className="ms-format-badge">{d.type || 'Altro'}</span>
-                        <span className="ms-muted">di {d.owner_name || 'Giocatore'}</span>
+                        <span className="ms-format-badge">{d.type || 'Other'}</span>
+                        <span className="ms-muted">by {d.owner_name || 'Player'}</span>
                       </div>
                     </div>
                   </article>
@@ -1500,9 +1500,9 @@ export default function ExplorePage({ currentUserId }) {
           )}
         </div>
       ) : loading ? (
-        <div className="ms-empty-state">Ricerca mazzi pubblici...</div>
+        <div className="ms-empty-state">Searching public decks...</div>
       ) : deckResults.length === 0 ? (
-        <div className="ms-empty-state">Nessun mazzo pubblico trovato con questi filtri.</div>
+        <div className="ms-empty-state">No public decks found with these filters.</div>
       ) : (
         <div className="ms-decks-grid">
           {deckResults.map((d) => {
@@ -1534,12 +1534,12 @@ export default function ExplorePage({ currentUserId }) {
                       <ColorIdentityPips colors={ci} size={16} />
                     </div>
                     <button type="button" className="ms-btn-card-open">
-                      Apri
+                      Open
                     </button>
                   </div>
                   <div className="ms-deck-card-bottom">
-                    <span className="ms-format-badge">{d.type || 'Altro'}</span>
-                    <span className="ms-muted">di {owner?.nickname || 'Giocatore'}</span>
+                    <span className="ms-format-badge">{d.type || 'Other'}</span>
+                    <span className="ms-muted">by {owner?.nickname || 'Player'}</span>
                     {cmds.length > 0 && (
                       <span className="ms-muted">· {cmds.join(' / ')}</span>
                     )}

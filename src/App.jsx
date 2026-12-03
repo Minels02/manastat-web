@@ -8,12 +8,13 @@ import ProfilePage from "./pages/ProfilePage";
 import MyDecksPage from "./pages/MyDecksPage";
 import DeckDetailPage from "./pages/DeckDetailPage";
 import ExplorePage from "./pages/ExplorePage";
+
 const PAGE_TITLES = {
-  decks: "I Miei Mazzi",
-  groups: "Gruppi e Partite",
-  collection: "Collezione Personale",
-  search: "Esplora Giocatori e Mazzi",
-  profile: "Il Mio Profilo",
+  decks: "My Decks",
+  groups: "Groups & Matches",
+  collection: "Personal Collection",
+  search: "Explore Players & Decks",
+  profile: "My Profile",
 };
 
 export default function App() {
@@ -38,7 +39,7 @@ export default function App() {
   if (checking) {
     return (
       <div className="login-wrap">
-        <p style={{ color: "var(--muted)" }}>Caricamento ManaStat...</p>
+        <p style={{ color: "var(--muted)" }}>Loading ManaStat...</p>
       </div>
     );
   }
@@ -88,7 +89,7 @@ export default function App() {
         <div className="card-panel">
           <h2 style={{ marginBottom: 8 }}>{PAGE_TITLES[activeTab]}</h2>
           <p style={{ color: "var(--muted)" }}>
-            Accesso riuscito come <strong>{session.user?.email}</strong>. Questa sezione è pronta per essere popolata.
+            Signed in as <strong>{session.user?.email}</strong>. This section is ready to be populated.
           </p>
         </div>
       )}

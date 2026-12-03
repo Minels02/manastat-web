@@ -74,7 +74,7 @@ export default function GroupNewMatchModal({
     setError("");
     const activePlayers = members.filter((m) => participants[m.user_id]?.included);
     if (activePlayers.length < 2) {
-      setError("Seleziona almeno 2 partecipanti.");
+      setError("Select at least 2 participants.");
       return;
     }
 
@@ -83,7 +83,7 @@ export default function GroupNewMatchModal({
       const m = activePlayers[i];
       const deckId = participants[m.user_id]?.deckId || "";
       if (!deckId) {
-        setError(`Seleziona un mazzo per ${m.nickname}.`);
+        setError(`Select a deck for ${m.nickname}.`);
         return;
       }
       rows.push({
@@ -95,7 +95,7 @@ export default function GroupNewMatchModal({
     }
 
     if (!winnerId || !rows.some((r) => r.is_winner)) {
-      setError("Seleziona il vincitore della partita.");
+      setError("Select the winner of the match.");
       return;
     }
 
@@ -121,7 +121,7 @@ export default function GroupNewMatchModal({
       onSaved?.();
       onClose();
     } catch (err) {
-      setError(err.message || "Errore durante il salvataggio della partita.");
+      setError(err.message || "Error saving match.");
     } finally {
       setSaving(false);
     }
@@ -131,14 +131,14 @@ export default function GroupNewMatchModal({
     <div className="modal-backdrop" onClick={() => !saving && onClose()}>
       <div className="modal-box modal-import" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>Nuova Partita di Gruppo</h3>
+          <h3>New Group Match</h3>
           <button type="button" className="modal-close-inline" onClick={() => !saving && onClose()}>
             <X size={18} />
           </button>
         </div>
 
         <p style={{ color: "var(--muted)", fontSize: "0.86rem" }}>
-          Spunta i giocatori presenti al tavolo, scegli il mazzo usato e indica chi ha vinto.
+          Check the players at the table, choose the deck used, and indicate who won.
         </p>
 
         <div className="match-players-form">
@@ -168,7 +168,7 @@ export default function GroupNewMatchModal({
                   value={st.deckId}
                   onChange={(e) => setMemberDeck(m.user_id, e.target.value)}
                 >
-                  <option value="">— Seleziona mazzo —</option>
+                  <option value="">— Select deck —</option>
                   {mDecks.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
@@ -185,7 +185,7 @@ export default function GroupNewMatchModal({
                     onChange={() => setWinnerId(m.user_id)}
                   />
                   <Trophy size={13} />
-                  <span>Vincitore</span>
+                  <span>Winner</span>
                 </label>
               </div>
             );
@@ -193,10 +193,10 @@ export default function GroupNewMatchModal({
         </div>
 
         <div className="detail-field">
-          <label>Note (opzionali)</label>
+          <label>Notes (optional)</label>
           <input
             className="input"
-            placeholder="Es. pod da 4, combo al turno 6..."
+            placeholder="e.g. 4-player pod, turn 6 combo..."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             disabled={saving}
@@ -207,10 +207,10 @@ export default function GroupNewMatchModal({
 
         <div className="modal-footer">
           <button type="button" className="btn" onClick={onClose} disabled={saving}>
-            Annulla
+            Cancel
           </button>
           <button type="button" className="btn primary" onClick={handleSave} disabled={saving}>
-            {saving ? "Salvataggio..." : "Salva Partita"}
+            {saving ? "Saving..." : "Save Match"}
           </button>
         </div>
       </div>

@@ -22,15 +22,15 @@ import CollectionTable from "../components/CollectionTable";
 const RARITY_RANK = { mythic: 0, rare: 1, uncommon: 2, common: 3 };
 const COND_RANK = { NM: 0, LP: 1, MP: 2, HP: 3, DMG: 4 };
 const TYPE_LABELS = [
-  "Creature",
-  "Planeswalker",
-  "Istantanei",
-  "Stregonerie",
-  "Artefatti",
-  "Incantesimi",
-  "Battaglie",
-  "Terre",
-  "Altro",
+  "Creatures",
+  "Planeswalkers",
+  "Instants",
+  "Sorceries",
+  "Artifacts",
+  "Enchantments",
+  "Battles",
+  "Lands",
+  "Other",
 ];
 
 function SetSymbolIcon({ code, size = 20 }) {
@@ -83,11 +83,11 @@ function getTypeRank(typeLine) {
 
 function getRarityGroupInfo(rarity) {
   const r = String(rarity || "").toLowerCase();
-  if (r === "mythic") return { rank: 0, label: "Mitiche" };
+  if (r === "mythic") return { rank: 0, label: "Mythic" };
   if (r === "rare") return { rank: 1, label: "Rare" };
-  if (r === "uncommon") return { rank: 2, label: "Non comuni" };
-  if (r === "common") return { rank: 3, label: "Comuni" };
-  return { rank: 4, label: "Altro" };
+  if (r === "uncommon") return { rank: 2, label: "Uncommon" };
+  if (r === "common") return { rank: 3, label: "Common" };
+  return { rank: 4, label: "Other" };
 }
 
 function buildCategorizedSections(cards, sortConfig) {
@@ -100,7 +100,7 @@ function buildCategorizedSections(cards, sortConfig) {
       key === "type"
         ? (() => {
             const rank = getTypeRank(it.type_line);
-            return { rank, label: TYPE_LABELS[rank] || "Altro" };
+            return { rank, label: TYPE_LABELS[rank] || "Other" };
           })()
         : getRarityGroupInfo(it.rarity);
 
@@ -233,7 +233,7 @@ export default function CollectionPage({ userId }) {
     loadBinders();
   }, [loadCollection, loadBinders]);
 
-  // Sincronizzazione live con lo scanner
+  // Live sync with scanner
   useEffect(() => {
     if (!userId) return;
     let toastTimer = null;
@@ -257,12 +257,12 @@ export default function CollectionPage({ userId }) {
           if (payload.eventType === "INSERT" && payload.new) {
             const row = payload.new;
             setItems((prev) => (prev.some((x) => x.id === row.id) ? prev : [...prev, row]));
-            showToast(`Aggiunta ${row.name} [${row.set_code || ""}]`);
+            showToast(`Added ${row.name} [${row.set_code || ""}]`);
           } else if (payload.eventType === "UPDATE" && payload.new) {
             const row = payload.new;
             setItems((prev) => prev.map((x) => (x.id === row.id ? row : x)));
             setSelectedCard((prev) => (prev && prev.id === row.id ? row : prev));
-            showToast(`Aggiornata ${row.name} (${row.quantity}x)`);
+            showToast(`Updated ${row.name} (${row.quantity}x)`);
           } else if (payload.eventType === "DELETE" && payload.old) {
             const oldId = payload.old.id;
             setItems((prev) => prev.filter((x) => x.id !== oldId));
@@ -450,7 +450,7 @@ export default function CollectionPage({ userId }) {
         .eq("id", duplicate.id)
         .eq("user_id", userId);
       if (updErr) {
-        window.alert(`Errore aggiornamento carta: ${updErr.message}`);
+        window.alert(`Error updating card: ${updErr.message}`);
         return;
       }
       await supabase.from("user_collection").delete().eq("id", item.id).eq("user_id", userId);
@@ -473,13 +473,13 @@ export default function CollectionPage({ userId }) {
       .eq("user_id", userId);
 
     if (error) {
-      window.alert(`Errore salvataggio: ${error.message}`);
+      window.alert(`Error saving changes: ${error.message}`);
       loadCollection();
     }
   }
 
   async function handleCreateBinder() {
-    const name = window.prompt("Nome del nuovo Binder (es. Trade Binder, Terre, Foil):");
+    const name = window.prompt("New Binder name (e.g., Trade Binder, Lands, Foils):");
     if (!name || !name.trim()) return;
     const { data, error } = await supabase
       .from("user_binders")
@@ -487,7 +487,7 @@ export default function CollectionPage({ userId }) {
       .select("id, name, created_at")
       .single();
     if (error) {
-      window.alert(`Errore creazione binder: ${error.message}`);
+      window.alert(`Error creating binder: ${error.message}`);
       return;
     }
     setBinders((prev) => [...prev, data]);
@@ -499,7 +499,7 @@ export default function CollectionPage({ userId }) {
   }
 
   async function handleRenameBinder(binder) {
-    const nextName = window.prompt("Nuovo nome del binder:", binder.name);
+    const nextName = window.prompt("New binder name:", binder.name);
     if (!nextName || !nextName.trim() || nextName.trim() === binder.name) return;
     const clean = nextName.trim();
     const { error } = await supabase
@@ -513,7 +513,7 @@ export default function CollectionPage({ userId }) {
   }
 
   async function handleDeleteBinder(binder) {
-    if (!window.confirm(`Eliminare il binder "${binder.name}"? (Le carte resteranno nella collezione)`)) return;
+    if (!window.confirm(`Delete binder "${binder.name}"? (Cards will remain in your collection)`)) return;
     const { error } = await supabase
       .from("user_binders")
       .delete()
@@ -601,7 +601,7 @@ export default function CollectionPage({ userId }) {
   }
 
   async function removeItem(item) {
-    if (!window.confirm(`Rimuovere "${item.name}" dalla collezione?`)) return;
+    if (!window.confirm(`Remove "${item.name}" from your collection?`)) return;
     setItems((prev) => prev.filter((x) => x.id !== item.id));
     if (selectedCard?.id === item.id) setSelectedCard(null);
     await supabase.from("user_collection").delete().eq("id", item.id).eq("user_id", userId);
@@ -638,7 +638,7 @@ export default function CollectionPage({ userId }) {
                     type="button"
                     className="qty-btn"
                     disabled={qty <= 1}
-                    title={qty <= 1 ? "Usa il cestino per rimuovere l'ultima copia" : "Riduci quantità"}
+                    title={qty <= 1 ? "Use the trash icon to remove the last copy" : "Decrease quantity"}
                     onClick={() => changeQty(it, -1)}
                   >
                     −
@@ -648,7 +648,7 @@ export default function CollectionPage({ userId }) {
                   <button
                     type="button"
                     className="qty-btn"
-                    title="Rimuovi"
+                    title="Remove"
                     onClick={() => removeItem(it)}
                     style={{ color: "#f87171" }}
                   >
@@ -690,7 +690,7 @@ export default function CollectionPage({ userId }) {
             <div className="col-cat-divider">
               <span className="col-cat-divider-label">{sec.label}</span>
               <span className="col-cat-divider-count">
-                {sec.copies} {sec.copies === 1 ? "carta" : "carte"}
+                {sec.copies} {sec.copies === 1 ? "card" : "cards"}
               </span>
               <span className="col-cat-divider-line" />
             </div>
@@ -720,42 +720,42 @@ export default function CollectionPage({ userId }) {
   return (
     <div>
       <div className="toolbar-row" style={{ justifyContent: "space-between", marginBottom: 16 }}>
-        <h2 style={{ fontSize: "1.45rem" }}>Collezione Personale</h2>
+        <h2 style={{ fontSize: "1.45rem" }}>Personal Collection</h2>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <ExportDropdown
             items={sortedFlatItems}
-            baseName="collezione_manastat"
-            label="Esporta Collezione"
+            baseName="manastat_collection"
+            label="Export Collection"
           />
           <button type="button" className="btn" onClick={() => setShowImportModal(true)}>
-            <Upload size={16} /> Importa Lista / CSV
+            <Upload size={16} /> Import List / CSV
           </button>
           <button type="button" className="btn primary" onClick={() => setShowAddModal(true)}>
-            <Plus size={16} /> Aggiungi Carta
+            <Plus size={16} /> Add Card
           </button>
         </div>
       </div>
 
       <div className="kpi-grid">
         <div className="kpi-box">
-          <div className="kpi-label">Carte Totali</div>
+          <div className="kpi-label">Total Cards</div>
           <div className="kpi-val">{kpis.copies}</div>
         </div>
         <div className="kpi-box">
-          <div className="kpi-label">Stampe Uniche</div>
+          <div className="kpi-label">Unique Printings</div>
           <div className="kpi-val">{kpis.unique}</div>
         </div>
         <div className="kpi-box">
-          <div className="kpi-label">Espansioni</div>
+          <div className="kpi-label">Sets</div>
           <div className="kpi-val">{kpis.sets}</div>
         </div>
         <div className="kpi-box">
-          <div className="kpi-label">Valore Stimato</div>
+          <div className="kpi-label">Estimated Value</div>
           <div className="kpi-val" style={{ color: "#7ee787" }}>€ {kpis.totalEur.toFixed(2)}</div>
         </div>
       </div>
 
-      {/* Barra unica: Modalità | Ricerca e Filtri | Lista / Griglia */}
+      {/* Unified toolbar: Mode | Search & Filters | List / Grid */}
       <div className="col-unified-toolbar">
         <div className="seg-toggle">
           <button
@@ -763,21 +763,21 @@ export default function CollectionPage({ userId }) {
             className={`seg-btn ${groupMode === "all" ? "active" : ""}`}
             onClick={() => changeGroupMode("all")}
           >
-            Tutte le carte
+            All Cards
           </button>
           <button
             type="button"
             className={`seg-btn ${groupMode === "sets" ? "active" : ""}`}
             onClick={() => changeGroupMode("sets")}
           >
-            Espansioni ({availableSets.length})
+            Sets ({availableSets.length})
           </button>
           <button
             type="button"
             className={`seg-btn ${groupMode === "binders" ? "active" : ""}`}
             onClick={() => changeGroupMode("binders")}
           >
-            Binder ({binders.length})
+            Binders ({binders.length})
           </button>
         </div>
 
@@ -787,9 +787,9 @@ export default function CollectionPage({ userId }) {
             placeholder={
               !showingCardsList
                 ? groupMode === "sets"
-                  ? "Cerca espansione..."
-                  : "Cerca binder..."
-                : "Cerca per nome carta, espansione o tipo..."
+                  ? "Search set..."
+                  : "Search binder..."
+                : "Search by card name, set, or type..."
             }
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -797,7 +797,7 @@ export default function CollectionPage({ userId }) {
 
           {groupMode === "all" && (
             <select className="select-input" value={setFilter} onChange={(e) => setSetFilter(e.target.value)}>
-              <option value="ALL">Tutte le espansioni</option>
+              <option value="ALL">All sets</option>
               {availableSets.map(([code, name]) => (
                 <option key={code} value={code}>{name} ({code})</option>
               ))}
@@ -807,14 +807,14 @@ export default function CollectionPage({ userId }) {
           {showingCardsList && (
             <>
               <select className="select-input" value={colorFilter} onChange={(e) => setColorFilter(e.target.value)}>
-                <option value="ALL">Tutti i colori</option>
-                <option value="W">Bianco</option>
-                <option value="U">Blu</option>
-                <option value="B">Nero</option>
-                <option value="R">Rosso</option>
-                <option value="G">Verde</option>
-                <option value="M">Multicolore</option>
-                <option value="C">Incolore</option>
+                <option value="ALL">All colors</option>
+                <option value="W">White</option>
+                <option value="U">Blue</option>
+                <option value="B">Black</option>
+                <option value="R">Red</option>
+                <option value="G">Green</option>
+                <option value="M">Multicolor</option>
+                <option value="C">Colorless</option>
               </select>
 
               <select
@@ -828,12 +828,12 @@ export default function CollectionPage({ userId }) {
                   });
                 }}
               >
-                <option value="name">Ordina: Nome (A–Z)</option>
-                <option value="type">Ordina: Tipo</option>
-                <option value="set_num">Ordina: Numero (#)</option>
-                <option value="price">Ordina: Prezzo</option>
-                <option value="rarity">Ordina: Rarità</option>
-                <option value="qty">Ordina: Quantità</option>
+                <option value="name">Sort: Name (A–Z)</option>
+                <option value="type">Sort: Type</option>
+                <option value="set_num">Sort: Number (#)</option>
+                <option value="price">Sort: Price</option>
+                <option value="rarity">Sort: Rarity</option>
+                <option value="qty">Sort: Quantity</option>
               </select>
             </>
           )}
@@ -842,7 +842,7 @@ export default function CollectionPage({ userId }) {
         <div className="col-toolbar-right">
           {groupMode === "binders" && (
             <button type="button" className="btn primary" onClick={handleCreateBinder}>
-              <FolderPlus size={16} /> Nuovo Binder
+              <FolderPlus size={16} /> New Binder
             </button>
           )}
           {showingCardsList && (
@@ -852,33 +852,33 @@ export default function CollectionPage({ userId }) {
                 className={`seg-btn ${viewMode === "list" ? "active" : ""}`}
                 onClick={() => setViewMode("list")}
               >
-                <List size={15} /> Lista
+                <List size={15} /> List
               </button>
               <button
                 type="button"
                 className={`seg-btn ${viewMode === "grid" ? "active" : ""}`}
                 onClick={() => setViewMode("grid")}
               >
-                <LayoutGrid size={15} /> Griglia
+                <LayoutGrid size={15} /> Grid
               </button>
             </div>
           )}
         </div>
       </div>
 
-      {/* Contenuto */}
+      {/* Content */}
       {loading ? (
-        <p style={{ color: "var(--muted)" }}>Caricamento collezione...</p>
+        <p style={{ color: "var(--muted)" }}>Loading collection...</p>
       ) : groupMode === "all" ? (
         sortedFlatItems.length === 0 ? (
-          <div className="card-panel" style={{ color: "var(--muted)" }}>Nessuna carta trovata.</div>
+          <div className="card-panel" style={{ color: "var(--muted)" }}>No cards found.</div>
         ) : (
           renderCardsBlock(sortedFlatItems)
         )
       ) : groupMode === "sets" ? (
         !selectedSetCode ? (
           setsSummary.length === 0 ? (
-            <div className="card-panel" style={{ color: "var(--muted)" }}>Nessuna espansione trovata.</div>
+            <div className="card-panel" style={{ color: "var(--muted)" }}>No sets found.</div>
           ) : (
             <div className="folder-grid">
               {setsSummary.map((s) => (
@@ -900,7 +900,7 @@ export default function CollectionPage({ userId }) {
                   </div>
                   <div className="folder-btn-title">{s.name}</div>
                   <div className="folder-btn-sub">
-                    {s.totalCopies} carte · {s.uniqueCount} stampe
+                    {s.totalCopies} cards · {s.uniqueCount} printings
                   </div>
                 </button>
               ))}
@@ -918,13 +918,13 @@ export default function CollectionPage({ userId }) {
                     setQuery("");
                   }}
                 >
-                  <ArrowLeft size={14} /> Espansioni
+                  <ArrowLeft size={14} /> Sets
                 </button>
                 <SetSymbolIcon code={activeSetObj.code} size={22} />
                 <span className="set-badge">{activeSetObj.code}</span>
                 <strong style={{ fontSize: "1.05rem" }}>{activeSetObj.name}</strong>
                 <span style={{ color: "var(--muted)", fontSize: "0.86rem" }}>
-                  {activeSetObj.totalCopies} carte ({activeSetObj.uniqueCount} stampe) · € {activeSetObj.totalVal.toFixed(2)}
+                  {activeSetObj.totalCopies} cards ({activeSetObj.uniqueCount} printings) · € {activeSetObj.totalVal.toFixed(2)}
                 </span>
               </div>
 
@@ -934,19 +934,19 @@ export default function CollectionPage({ userId }) {
                   className="btn btn-compact"
                   onClick={() => setActiveExpansion({ code: activeSetObj.code, name: activeSetObj.name })}
                 >
-                  Completamento Set
+                  Set Completion
                 </button>
                 <ExportDropdown
                   items={activeSetObj.cards}
                   baseName={`set_${activeSetObj.code}`}
-                  label="Esporta"
+                  label="Export"
                   compact
                 />
               </div>
             </div>
 
             {activeSetObj.cards.length === 0 ? (
-              <div className="card-panel" style={{ color: "var(--muted)" }}>Nessuna carta trovata in questa espansione.</div>
+              <div className="card-panel" style={{ color: "var(--muted)" }}>No cards found in this set.</div>
             ) : (
               renderCardsBlock(activeSetObj.cards)
             )}
@@ -955,7 +955,7 @@ export default function CollectionPage({ userId }) {
       ) : !selectedBinderId ? (
         bindersSummary.length === 0 ? (
           <div className="card-panel" style={{ color: "var(--muted)" }}>
-            Non hai ancora creato nessun Binder. Clicca su <strong>Nuovo Binder</strong> in alto per iniziare.
+            You haven&apos;t created any Binders yet. Click <strong>New Binder</strong> above to get started.
           </div>
         ) : (
           <div className="folder-grid">
@@ -977,7 +977,7 @@ export default function CollectionPage({ userId }) {
                 </div>
                 <div className="folder-btn-title">{b.name}</div>
                 <div className="folder-btn-sub">
-                  {b.totalCopies} carte · {b.uniqueCount} stampe
+                  {b.totalCopies} cards · {b.uniqueCount} printings
                 </div>
               </button>
             ))}
@@ -995,11 +995,11 @@ export default function CollectionPage({ userId }) {
                   setQuery("");
                 }}
               >
-                <ArrowLeft size={14} /> Binder
+                <ArrowLeft size={14} /> Binders
               </button>
               <strong style={{ fontSize: "1.05rem" }}>{activeBinderObj.name}</strong>
               <span style={{ color: "var(--muted)", fontSize: "0.86rem" }}>
-                {activeBinderObj.totalCopies} carte ({activeBinderObj.uniqueCount} stampe) · € {activeBinderObj.totalVal.toFixed(2)}
+                {activeBinderObj.totalCopies} cards ({activeBinderObj.uniqueCount} printings) · € {activeBinderObj.totalVal.toFixed(2)}
               </span>
             </div>
 
@@ -1009,18 +1009,18 @@ export default function CollectionPage({ userId }) {
                 className="btn btn-compact"
                 onClick={() => setEditingBinder(activeBinderObj)}
               >
-                <Plus size={14} /> Gestisci carte
+                <Plus size={14} /> Manage Cards
               </button>
               <ExportDropdown
                 items={activeBinderObj.cards}
                 baseName={`binder_${activeBinderObj.name}`}
-                label="Esporta"
+                label="Export"
                 compact
               />
               <button
                 type="button"
                 className="qty-btn"
-                title="Rinomina binder"
+                title="Rename binder"
                 onClick={() => handleRenameBinder(activeBinderObj)}
               >
                 <Pencil size={13} />
@@ -1028,7 +1028,7 @@ export default function CollectionPage({ userId }) {
               <button
                 type="button"
                 className="qty-btn"
-                title="Elimina binder"
+                title="Delete binder"
                 onClick={() => handleDeleteBinder(activeBinderObj)}
                 style={{ color: "#f87171" }}
               >
@@ -1039,7 +1039,7 @@ export default function CollectionPage({ userId }) {
 
           {activeBinderObj.cards.length === 0 ? (
             <div className="card-panel" style={{ color: "var(--muted)" }}>
-              Nessuna carta in questo binder. Clicca su <strong>+ Gestisci carte</strong> per aggiungerle.
+              No cards in this binder. Click <strong>+ Manage Cards</strong> to add some.
             </div>
           ) : (
             renderCardsBlock(activeBinderObj.cards)

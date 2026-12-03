@@ -117,7 +117,7 @@ export default function CollectionTable({
                       className="tbl-qty-step"
                       disabled={qty <= 1}
                       onClick={() => onChangeQty(it, -1)}
-                      title="Riduci quantità"
+                      title="Decrease quantity"
                     >
                       −
                     </button>
@@ -126,7 +126,7 @@ export default function CollectionTable({
                       type="button"
                       className="tbl-qty-step"
                       onClick={() => onChangeQty(it, 1)}
-                      title="Aumenta quantità"
+                      title="Increase quantity"
                     >
                       +
                     </button>
@@ -156,7 +156,7 @@ export default function CollectionTable({
                     <button
                       type="button"
                       className="tbl-set-btn"
-                      title="Apri completamento espansione"
+                      title="Open set completion"
                       onClick={() => onOpenExpansion?.({ code: setCode, name: setName })}
                     >
                       <span className="set-badge">{setCode}</span>
@@ -214,7 +214,7 @@ export default function CollectionTable({
                   {totalPrice !== null ? `€${totalPrice.toFixed(2)}` : "—"}
                 </td>
 
-                {/* Menu 3 puntini */}
+                {/* 3-dots menu */}
                 <td className="col-td-center" style={{ position: "relative" }}>
                   <button
                     type="button"
@@ -223,7 +223,7 @@ export default function CollectionTable({
                       e.stopPropagation();
                       setOpenMenuId((cur) => (cur === it.id ? null : it.id));
                     }}
-                    title="Azioni"
+                    title="Actions"
                   >
                     <MoreVertical size={16} />
                   </button>
@@ -238,7 +238,7 @@ export default function CollectionTable({
                           onSelectCard(it);
                         }}
                       >
-                        <Eye size={14} /> Dettagli carta
+                        <Eye size={14} /> Card details
                       </button>
                       <button
                         type="button"
@@ -248,7 +248,7 @@ export default function CollectionTable({
                           onChangeQty(it, 1);
                         }}
                       >
-                        <Plus size={14} /> Aggiungi copia (+1)
+                        <Plus size={14} /> Add copy (+1)
                       </button>
                       <button
                         type="button"
@@ -259,7 +259,7 @@ export default function CollectionTable({
                           onChangeQty(it, -1);
                         }}
                       >
-                        <Minus size={14} /> Riduci copia (−1)
+                        <Minus size={14} /> Remove copy (−1)
                       </button>
                       <button
                         type="button"
@@ -270,7 +270,7 @@ export default function CollectionTable({
                           onRemove(it);
                         }}
                       >
-                        <Trash2 size={14} /> Rimuovi
+                        <Trash2 size={14} /> Remove
                       </button>
                     </div>
                   )}
