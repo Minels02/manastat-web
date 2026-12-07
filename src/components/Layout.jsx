@@ -22,8 +22,12 @@ export default function Layout({ activeTab, onChangeTab, userEmail, onLogout, ch
       {/* Desktop Sidebar */}
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-dot" />
-          <h1>ManaStat</h1>
+          <img
+            src="/icon.png"
+            alt="LotusStat"
+            style={{ width: 28, height: 28, borderRadius: 6, objectFit: "cover" }}
+          />
+          <h1>LotusStat</h1>
         </div>
 
         <nav className="nav-list">
