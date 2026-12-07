@@ -35,6 +35,7 @@ export default function LoginPage() {
     const { error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
       password,
+      options: { emailRedirectTo: window.location.origin },
     });
     setLoading(false);
     if (error) {
@@ -44,15 +45,28 @@ export default function LoginPage() {
     }
   }
 
+  async function handleGoogleLogin() {
+    setLoading(true);
+    setStatus({ text: "Redirecting to Google...", type: "" });
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) {
+      setLoading(false);
+      setStatus({ text: error.message, type: "err" });
+    }
+  }
+
   return (
     <div className="login-wrap">
       <form className="card-panel login-box" onSubmit={handleLogin}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span className="brand-dot" />
-          <h2 style={{ fontSize: "1.4rem" }}>ManaStat</h2>
+          <h2 style={{ fontSize: "1.4rem" }}>LotusStat</h2>
         </div>
         <p style={{ color: "var(--muted)", fontSize: "0.9rem" }}>
-          Sign in with your ManaStat account to manage your decks, collection, and stats.
+          Sign in with your LotusStat account to manage your decks, collection, and stats.
         </p>
 
         <input
@@ -77,6 +91,14 @@ export default function LoginPage() {
         </button>
         <button className="btn" type="button" onClick={handleSignUp} disabled={loading}>
           Sign Up
+        </button>
+
+        <div style={{ textAlign: "center", color: "var(--muted)", fontSize: "0.8rem", margin: "2px 0" }}>
+          or
+        </div>
+
+        <button className="btn" type="button" onClick={handleGoogleLogin} disabled={loading}>
+          Continue with Google
         </button>
 
         {status.text && <p className={`status-msg ${status.type}`}>{status.text}</p>}
