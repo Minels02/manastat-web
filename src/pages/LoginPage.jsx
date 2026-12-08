@@ -60,7 +60,7 @@ export default function LoginPage() {
       setResetStatus({ text: error.message, type: "err" });
     } else {
       setResetStatus({
-        text: "Code sent! Check your email (and Spam folder), then enter the 6-digit code below.",
+        text: "Code sent! Check your email (and Spam folder), then enter the 8-digit code below.",
         type: "ok",
       });
     }
@@ -141,7 +141,7 @@ export default function LoginPage() {
     if (!data?.session) {
       setAwaitingOtp(true);
       setSignupStatus({
-        text: "Account created! Enter the 6-digit code sent to your email.",
+        text: "Account created! Enter the 8-digit code sent to your email.",
         type: "ok",
       });
     } else if (data?.user?.id) {
@@ -158,7 +158,7 @@ export default function LoginPage() {
     const nick = signupNickname.trim();
 
     if (!token) {
-      setSignupStatus({ text: "Please enter the 6-digit code.", type: "err" });
+      setSignupStatus({ text: "Please enter the 8-digit code.", type: "err" });
       return;
     }
 
@@ -211,10 +211,12 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="login-wrap" style={{ padding: "24px 16px" }}>
+    <div className="login-wrap" style={{ padding: "80px 16px 24px" }}>
       <div
         className="card-panel"
         style={{
+          position: "relative",
+          overflow: "visible",
           width: "100%",
           maxWidth: 780,
           padding: "28px 28px 24px",
@@ -223,25 +225,26 @@ export default function LoginPage() {
           gap: 24,
         }}
       >
-        {/* LOGO IN ALTO AL CENTRO */}
+        {/* LOGO IN ALTO AL CENTRO (ESCE A METÀ DAL BORDO) */}
         <div
           style={{
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            gap: 10,
+            gap: 8,
             textAlign: "center",
+            marginTop: -105,
           }}
         >
           <img
-            src="/logo.jpg"
+            src="/logo-transparent.png"
             alt="LotusStat"
             style={{
-              maxWidth: 280,
-              width: "100%",
+              width: 240,
+              maxWidth: "80%",
               height: "auto",
-              borderRadius: 12,
-              objectFit: "cover",
+              objectFit: "contain",
+              filter: "drop-shadow(0 8px 20px rgba(0, 0, 0, 0.7))",
             }}
           />
           <p style={{ color: "var(--muted)", fontSize: "0.9rem", margin: 0 }}>
@@ -352,14 +355,14 @@ export default function LoginPage() {
                 onClick={handleSendResetCode}
                 disabled={loading}
               >
-                {loading ? "Sending..." : "Send 6-Digit Code"}
+                {loading ? "Sending..." : "Send 8-Digit Code"}
               </button>
 
               <input
                 className="input"
                 type="text"
                 inputMode="numeric"
-                placeholder="6-digit code from email"
+                placeholder="8-digit code from email"
                 value={resetCode}
                 onChange={(e) => setResetCode(e.target.value)}
                 autoComplete="one-time-code"
@@ -467,14 +470,14 @@ export default function LoginPage() {
             >
               <h2 style={{ fontSize: "1.15rem", margin: "0 0 4px" }}>Verify Email</h2>
               <p style={{ color: "var(--muted)", fontSize: "0.85rem", margin: 0 }}>
-                Enter the 6-digit code sent to <strong>{signupEmail}</strong>.
+                Enter the 8-digit code sent to <strong>{signupEmail}</strong>.
               </p>
 
               <input
                 className="input"
                 type="text"
                 inputMode="numeric"
-                placeholder="6-digit code"
+                placeholder="8-digit code"
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value)}
                 autoComplete="one-time-code"
