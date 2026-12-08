@@ -234,7 +234,7 @@ export default function LoginPage() {
           }}
         >
           <img
-            src="/logo.jpeg"
+            src="/logo.jpg"
             alt="LotusStat"
             style={{
               maxWidth: 280,
