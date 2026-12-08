@@ -233,17 +233,18 @@ export default function LoginPage() {
             alignItems: "center",
             gap: 8,
             textAlign: "center",
-            marginTop: -105,
+            marginTop: -150,
           }}
         >
           <img
             src="/logo-transparent.png"
             alt="LotusStat"
             style={{
-              width: 240,
+              width: 1000,
               maxWidth: "80%",
               height: "auto",
               objectFit: "contain",
+              transform: "translateY(60px)", // <--- aumenta (es. 60px) per scendere di più, diminuisci (es. 25px) per salire
               filter: "drop-shadow(0 8px 20px rgba(0, 0, 0, 0.7))",
             }}
           />

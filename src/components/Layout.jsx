@@ -21,13 +21,13 @@ export default function Layout({ activeTab, onChangeTab, userEmail, onLogout, ch
     <div className="app-shell">
       {/* Desktop Sidebar */}
       <aside className="sidebar">
-        <div className="brand">
+        <div className="brand" style={{ paddingLeft: 0, marginLeft: -3 }}>
           <img
-            src="/icon.png"
+            src="/icon-transparent.png"
             alt="LotusStat"
-            style={{ width: 28, height: 28, borderRadius: 6, objectFit: "cover" }}
+            style={{ width: 80, height: 80, borderRadius: 8, objectFit: "cover" }}
           />
-          <h1>LotusStat</h1>
+          <h1 style={{ fontSize: "1.35rem" }}>LotusStat</h1>
         </div>
 
         <nav className="nav-list">
@@ -45,7 +45,6 @@ export default function Layout({ activeTab, onChangeTab, userEmail, onLogout, ch
         </nav>
 
         <div className="sidebar-footer">
-          <div className="user-pill" title={userEmail}>{userEmail}</div>
           <button type="button" className="btn danger" onClick={onLogout}>
             <LogOut size={16} />
             <span>Logout</span>
