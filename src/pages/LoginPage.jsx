@@ -7,6 +7,13 @@ export default function LoginPage() {
   const [loginPassword, setLoginPassword] = useState("");
   const [loginStatus, setLoginStatus] = useState({ text: "", type: "" });
 
+  // Forgot Password (OTP) state
+  const [showReset, setShowReset] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [resetNewPassword, setResetNewPassword] = useState("");
+  const [resetStatus, setResetStatus] = useState({ text: "", type: "" });
+
   // Sign Up state
   const [signupNickname, setSignupNickname] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
@@ -37,6 +44,67 @@ export default function LoginPage() {
     if (error) {
       setLoginStatus({ text: error.message, type: "err" });
     }
+  }
+
+  async function handleSendResetCode() {
+    const email = resetEmail.trim().toLowerCase();
+    if (!email) {
+      setResetStatus({ text: "Please enter your email address.", type: "err" });
+      return;
+    }
+    setLoading(true);
+    setResetStatus({ text: "Sending verification code...", type: "" });
+    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    setLoading(false);
+    if (error) {
+      setResetStatus({ text: error.message, type: "err" });
+    } else {
+      setResetStatus({
+        text: "Code sent! Check your email (and Spam folder), then enter the 6-digit code below.",
+        type: "ok",
+      });
+    }
+  }
+
+  async function handleConfirmReset(e) {
+    e.preventDefault();
+    const email = resetEmail.trim().toLowerCase();
+    const token = resetCode.trim();
+
+    if (!email || !token || resetNewPassword.length < 6) {
+      setResetStatus({
+        text: "Fill in email, 8-digit code, and a new password (min. 6 characters).",
+        type: "err",
+      });
+      return;
+    }
+
+    setLoading(true);
+    setResetStatus({ text: "Updating password...", type: "" });
+
+    const { error: verifyError } = await supabase.auth.verifyOtp({
+      email,
+      token,
+      type: "recovery",
+    });
+
+    if (verifyError) {
+      setLoading(false);
+      setResetStatus({ text: verifyError.message, type: "err" });
+      return;
+    }
+
+    const { error: updateError } = await supabase.auth.updateUser({
+      password: resetNewPassword,
+    });
+
+    setLoading(false);
+    if (updateError) {
+      setResetStatus({ text: updateError.message, type: "err" });
+      return;
+    }
+
+    setResetStatus({ text: "Password updated! Signing you in...", type: "ok" });
   }
 
   async function handleSignUp(e) {
@@ -70,7 +138,6 @@ export default function LoginPage() {
       return;
     }
 
-    // Se la conferma email è attiva, chiedi il codice a 6 cifre
     if (!data?.session) {
       setAwaitingOtp(true);
       setSignupStatus({
@@ -78,7 +145,6 @@ export default function LoginPage() {
         type: "ok",
       });
     } else if (data?.user?.id) {
-      // Fallback di sicurezza se la conferma email è disattivata
       await supabase
         .from("profiles")
         .upsert({ id: data.user.id, nickname: nick }, { onConflict: "id" });
@@ -110,7 +176,6 @@ export default function LoginPage() {
       return;
     }
 
-    // Assicura che il nickname sia salvato in public.profiles
     if (data?.user?.id && nick) {
       await supabase
         .from("profiles")
@@ -164,55 +229,27 @@ export default function LoginPage() {
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            gap: 8,
+            gap: 10,
             textAlign: "center",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <svg
-              width="42"
-              height="42"
-              viewBox="0 0 64 64"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <path
-                d="M32 8C26 18 24 28 32 42C40 28 38 18 32 8Z"
-                fill="#7C5CFF"
-              />
-              <path
-                d="M32 42C22 36 14 26 12 18C20 20 28 28 32 42Z"
-                fill="#5B8CFF"
-                fillOpacity="0.9"
-              />
-              <path
-                d="M32 42C42 36 50 26 52 18C44 20 36 28 32 42Z"
-                fill="#5B8CFF"
-                fillOpacity="0.9"
-              />
-              <path
-                d="M32 46C20 46 10 40 6 32C14 34 24 38 32 46Z"
-                fill="#A78BFA"
-                fillOpacity="0.75"
-              />
-              <path
-                d="M32 46C44 46 54 40 58 32C50 34 40 38 32 46Z"
-                fill="#A78BFA"
-                fillOpacity="0.75"
-              />
-              <ellipse cx="32" cy="52" rx="18" ry="3.5" fill="#7C5CFF" fillOpacity="0.35" />
-            </svg>
-            <h1 style={{ fontSize: "1.9rem", margin: 0, letterSpacing: "0.5px" }}>
-              LotusStat
-            </h1>
-          </div>
+          <img
+            src="/logo.jpeg"
+            alt="LotusStat"
+            style={{
+              maxWidth: 280,
+              width: "100%",
+              height: "auto",
+              borderRadius: 12,
+              objectFit: "cover",
+            }}
+          />
           <p style={{ color: "var(--muted)", fontSize: "0.9rem", margin: 0 }}>
             Track your decks, matches, collection, and stats.
           </p>
         </div>
 
-        {/* DUE COLONNE: LOGIN A SINISTRA, SIGN UP A DESTRA */}
+        {/* DUE COLONNE: LOGIN / RESET A SINISTRA, SIGN UP A DESTRA */}
         <div
           style={{
             display: "grid",
@@ -221,48 +258,148 @@ export default function LoginPage() {
             alignItems: "start",
           }}
         >
-          {/* COLONNA SINISTRA: SIGN IN */}
-          <form
-            onSubmit={handleLogin}
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 12,
-              padding: 18,
-              borderRadius: 12,
-              border: "1px solid var(--border, rgba(255,255,255,0.08))",
-              background: "rgba(255,255,255,0.02)",
-            }}
-          >
-            <h2 style={{ fontSize: "1.15rem", margin: "0 0 4px" }}>Sign In</h2>
+          {/* COLONNA SINISTRA: SIGN IN oppure RESET PASSWORD */}
+          {!showReset ? (
+            <form
+              onSubmit={handleLogin}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
+                padding: 18,
+                borderRadius: 12,
+                border: "1px solid var(--border, rgba(255,255,255,0.08))",
+                background: "rgba(255,255,255,0.02)",
+              }}
+            >
+              <h2 style={{ fontSize: "1.15rem", margin: "0 0 4px" }}>Sign In</h2>
 
-            <input
-              className="input"
-              type="email"
-              placeholder="Email"
-              value={loginEmail}
-              onChange={(e) => setLoginEmail(e.target.value)}
-              autoComplete="email"
-            />
-            <input
-              className="input"
-              type="password"
-              placeholder="Password"
-              value={loginPassword}
-              onChange={(e) => setLoginPassword(e.target.value)}
-              autoComplete="current-password"
-            />
+              <input
+                className="input"
+                type="email"
+                placeholder="Email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                autoComplete="email"
+              />
+              <input
+                className="input"
+                type="password"
+                placeholder="Password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                autoComplete="current-password"
+              />
 
-            <button className="btn primary" type="submit" disabled={loading}>
-              {loading ? "Please wait..." : "Sign In"}
-            </button>
+              <div style={{ display: "flex", justifyContent: "flex-end", marginTop: -4 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetEmail(loginEmail);
+                    setResetStatus({ text: "", type: "" });
+                    setShowReset(true);
+                  }}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    color: "#60a5fa",
+                    fontSize: "0.84rem",
+                    cursor: "pointer",
+                    padding: 0,
+                  }}
+                >
+                  Forgot password?
+                </button>
+              </div>
 
-            {loginStatus.text && (
-              <p className={`status-msg ${loginStatus.type}`} style={{ margin: 0 }}>
-                {loginStatus.text}
-              </p>
-            )}
-          </form>
+              <button className="btn primary" type="submit" disabled={loading}>
+                {loading ? "Please wait..." : "Sign In"}
+              </button>
+
+              {loginStatus.text && (
+                <p className={`status-msg ${loginStatus.type}`} style={{ margin: 0 }}>
+                  {loginStatus.text}
+                </p>
+              )}
+            </form>
+          ) : (
+            <form
+              onSubmit={handleConfirmReset}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
+                padding: 18,
+                borderRadius: 12,
+                border: "1px solid var(--border, rgba(255,255,255,0.08))",
+                background: "rgba(255,255,255,0.02)",
+              }}
+            >
+              <h2 style={{ fontSize: "1.15rem", margin: "0 0 4px" }}>Reset Password</h2>
+
+              <input
+                className="input"
+                type="email"
+                placeholder="Your account email"
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                autoComplete="email"
+              />
+
+              <button
+                className="btn"
+                type="button"
+                onClick={handleSendResetCode}
+                disabled={loading}
+              >
+                {loading ? "Sending..." : "Send 6-Digit Code"}
+              </button>
+
+              <input
+                className="input"
+                type="text"
+                inputMode="numeric"
+                placeholder="6-digit code from email"
+                value={resetCode}
+                onChange={(e) => setResetCode(e.target.value)}
+                autoComplete="one-time-code"
+              />
+              <input
+                className="input"
+                type="password"
+                placeholder="New password (min. 6 characters)"
+                value={resetNewPassword}
+                onChange={(e) => setResetNewPassword(e.target.value)}
+                autoComplete="new-password"
+              />
+
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => {
+                    setShowReset(false);
+                    setResetCode("");
+                    setResetNewPassword("");
+                    setResetStatus({ text: "", type: "" });
+                  }}
+                  disabled={loading}
+                  style={{ flex: 1 }}
+                >
+                  Back
+                </button>
+                <button className="btn primary" type="submit" disabled={loading} style={{ flex: 2 }}>
+                  {loading ? "Saving..." : "Save Password"}
+                </button>
+              </div>
+
+              {resetStatus.text && (
+                <p className={`status-msg ${resetStatus.type}`} style={{ margin: 0 }}>
+                  {resetStatus.text}
+                </p>
+              )}
+            </form>
+          )}
 
           {/* COLONNA DESTRA: SIGN UP */}
           {!awaitingOtp ? (
