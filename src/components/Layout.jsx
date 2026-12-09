@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Bell,
-  Check,
   Layers,
   Library,
   LogOut,
   Search,
   User,
   Users,
-  X,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
@@ -16,26 +13,21 @@ const PAYPAL_URL = "https://paypal.me/shangchi5"; // <-- sostituisci con il tuo 
 
 const NAV_ITEMS = [
   { id: "decks", label: "Decks", icon: Layers },
+  { id: "groups", label: "Groups", icon: Users },
   { id: "collection", label: "Collection", icon: Library },
   { id: "search", label: "Explore", icon: Search },
-  { id: "groups", label: "Groups", icon: Users },
   { id: "profile", label: "Profile", icon: User },
 ];
 
 export default function Layout({
   activeTab,
   onChangeTab,
-  userEmail,
   userId,
   onLogout,
   children,
 }) {
   const [resolvedUid, setResolvedUid] = useState(userId || null);
-  const [friendReqs, setFriendReqs] = useState([]);
-  const [groupInvites, setGroupInvites] = useState([]);
-  const [showNotifs, setShowNotifs] = useState(false);
-  const [loadingNotifs, setLoadingNotifs] = useState(false);
-  const [busyId, setBusyId] = useState(null);
+  const [notifCount, setNotifCount] = useState(0);
 
   useEffect(() => {
     if (userId) {
@@ -53,160 +45,55 @@ export default function Layout({
     };
   }, [userId]);
 
-  const loadNotifications = useCallback(async () => {
+  const loadNotifCount = useCallback(async () => {
     if (!resolvedUid) return;
-    setLoadingNotifs(true);
-    try {
-      const [{ data: fRows }, { data: gRows }] = await Promise.all([
-        supabase
-          .from("friendships")
-          .select("id, requester_id, created_at")
-          .eq("addressee_id", resolvedUid)
-          .eq("status", "pending"),
-        supabase
-          .from("group_invitations")
-          .select("id, group_id, inviter_id, created_at")
-          .eq("invitee_id", resolvedUid)
-          .eq("status", "pending"),
-      ]);
-
-      const rawFriends = fRows || [];
-      const rawGroups = gRows || [];
-
-      const profileIds = new Set();
-      rawFriends.forEach((r) => r.requester_id && profileIds.add(r.requester_id));
-      rawGroups.forEach((r) => r.inviter_id && profileIds.add(r.inviter_id));
-
-      const groupIds = [
-        ...new Set(rawGroups.map((r) => r.group_id).filter(Boolean)),
-      ];
-
-      const [profRes, grpRes] = await Promise.all([
-        profileIds.size > 0
-          ? supabase
-              .from("profiles")
-              .select("id, nickname")
-              .in("id", Array.from(profileIds))
-          : Promise.resolve({ data: [] }),
-        groupIds.length > 0
-          ? supabase.from("groups").select("id, name").in("id", groupIds)
-          : Promise.resolve({ data: [] }),
-      ]);
-
-      const profMap = new Map(
-        (profRes.data || []).map((p) => [
-          p.id,
-          (p.nickname || "").trim() || p.id.slice(0, 6),
-        ])
-      );
-      const grpMap = new Map((grpRes.data || []).map((g) => [g.id, g.name]));
-
-      setFriendReqs(
-        rawFriends.map((r) => ({
-          ...r,
-          requesterName: profMap.get(r.requester_id) || "Player",
-        }))
-      );
-
-      setGroupInvites(
-        rawGroups.map((inv) => ({
-          ...inv,
-          groupName: grpMap.get(inv.group_id) || "Group",
-          inviterName: profMap.get(inv.inviter_id) || "Player",
-        }))
-      );
-    } finally {
-      setLoadingNotifs(false);
-    }
+    const [{ count: fCount }, { count: gCount }] = await Promise.all([
+      supabase
+        .from("friendships")
+        .select("id", { count: "exact", head: true })
+        .eq("addressee_id", resolvedUid)
+        .eq("status", "pending"),
+      supabase
+        .from("group_invitations")
+        .select("id", { count: "exact", head: true })
+        .eq("invitee_id", resolvedUid)
+        .eq("status", "pending"),
+    ]);
+    setNotifCount((fCount || 0) + (gCount || 0));
   }, [resolvedUid]);
 
   useEffect(() => {
-    loadNotifications();
-  }, [loadNotifications, activeTab]);
-
-  const notifCount = friendReqs.length + groupInvites.length;
-
-  async function handleFriendResponse(reqId, accept) {
-    setBusyId(reqId);
-    try {
-      if (accept) {
-        const { error } = await supabase
-          .from("friendships")
-          .update({ status: "accepted" })
-          .eq("id", reqId);
-        if (error) {
-          window.alert(`Error: ${error.message}`);
-          return;
-        }
-      } else {
-        await supabase.from("friendships").delete().eq("id", reqId);
-      }
-      await loadNotifications();
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function handleGroupResponse(invId, accept) {
-    setBusyId(invId);
-    try {
-      if (accept) {
-        const { error } = await supabase.rpc("accept_group_invitation", {
-          p_invitation_id: invId,
-        });
-        if (error) {
-          window.alert(`Error accepting invitation: ${error.message}`);
-          return;
-        }
-      } else {
-        await supabase
-          .from("group_invitations")
-          .update({ status: "declined" })
-          .eq("id", invId);
-      }
-      await loadNotifications();
-    } finally {
-      setBusyId(null);
-    }
-  }
+    loadNotifCount();
+  }, [loadNotifCount, activeTab]);
 
   return (
     <div className="app-shell">
       {/* Desktop Sidebar */}
       <aside className="sidebar">
-        <div className="brand-header-row">
-          <div className="brand">
-            <img
-              src="/icon.png"
-              alt="LotusStat"
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: 7,
-                objectFit: "cover",
-                flexShrink: 0,
-              }}
-            />
-            <h1>LotusStat</h1>
-          </div>
-
-          <button
-            type="button"
-            className="notif-bell-btn"
-            title="Notifications"
-            aria-label="Notifications"
-            onClick={() => {
-              setShowNotifs(true);
-              loadNotifications();
+        {/* ============================================================
+            LOGO TRASPARENTE: regola qui dimensioni e spaziatura
+           ============================================================ */}
+        <div
+          className="brand"
+          style={{
+            justifyContent: "center",
+            padding: "0 0 14px",
+            overflow: "visible",
+          }}
+        >
+          <img
+            src="/logo-transparent.png"
+            alt="LotusStat"
+            style={{
+              width: 350,          // <-- ora puoi salire quanto vuoi (es. 230, 260, 290)
+              maxWidth: "none",    // <-- toglie il blocco dei 190px
+              height: "auto",
+              objectFit: "contain",
+              display: "block",
+              marginTop: -40,      // <-- taglia eventuale spazio vuoto trasparente sopra
+              marginBottom: -30,   // <-- avvicina la linea separatrice sotto
             }}
-          >
-            <Bell size={18} />
-            {notifCount > 0 && (
-              <span className="notif-bell-badge">
-                {notifCount > 9 ? "9+" : notifCount}
-              </span>
-            )}
-          </button>
+          />
         </div>
 
         <nav className="nav-list">
@@ -217,25 +104,39 @@ export default function Layout({
               className={`nav-item ${activeTab === id ? "active" : ""}`}
               onClick={() => onChangeTab(id)}
             >
-              <Icon size={18} />
-              <span className="nav-label-wrap">
-                {label}
+              <span
+                style={{
+                  position: "relative",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <Icon size={18} />
                 {id === "profile" && notifCount > 0 && (
                   <span
-                    className="notif-dot"
                     title={`${notifCount} notifications`}
+                    style={{
+                      position: "absolute",
+                      top: -3,
+                      right: -4,
+                      width: 8,
+                      height: 8,
+                      borderRadius: "50%",
+                      background: "#ef4444",
+                      boxShadow: "0 0 0 2px var(--surface)",
+                      pointerEvents: "none",
+                    }}
                   />
                 )}
               </span>
+              <span>{label}</span>
             </button>
           ))}
         </nav>
 
         <div className="sidebar-footer">
-          <div className="user-pill" title={userEmail}>
-            {userEmail}
-          </div>
-
           <div className="sidebar-footer-actions">
             <a
               href={PAYPAL_URL}
@@ -264,7 +165,12 @@ export default function Layout({
               <span>Support Project</span>
             </a>
 
-            <button type="button" className="btn danger" onClick={onLogout}>
+            <button
+              type="button"
+              className="btn danger"
+              style={{ width: "100%" }}
+              onClick={onLogout}
+            >
               <LogOut size={16} />
               <span>Logout</span>
             </button>
@@ -276,7 +182,10 @@ export default function Layout({
       <main className="main-content">{children}</main>
 
       {/* Mobile Bottom Nav */}
-      <nav className="bottom-nav">
+      <nav
+        className="bottom-nav"
+        style={{ gridTemplateColumns: "repeat(5, 1fr)" }}
+      >
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -284,135 +193,35 @@ export default function Layout({
             className={`bottom-nav-btn ${activeTab === id ? "active" : ""}`}
             onClick={() => onChangeTab(id)}
           >
-            <span className="bottom-nav-icon-wrap">
+            <span
+              style={{
+                position: "relative",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
               <Icon size={20} />
               {id === "profile" && notifCount > 0 && (
-                <span className="notif-dot bottom-dot" />
+                <span
+                  style={{
+                    position: "absolute",
+                    top: -2,
+                    right: -4,
+                    width: 8,
+                    height: 8,
+                    borderRadius: "50%",
+                    background: "#ef4444",
+                    boxShadow: "0 0 0 2px var(--surface)",
+                    pointerEvents: "none",
+                  }}
+                />
               )}
             </span>
             <span>{label}</span>
           </button>
         ))}
       </nav>
-
-      {/* Notifications Modal */}
-      {showNotifs && (
-        <div
-          className="notif-modal-backdrop"
-          onClick={() => setShowNotifs(false)}
-        >
-          <div
-            className="notif-modal-card"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="notif-modal-header">
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <Bell size={18} />
-                <h3>Notifications</h3>
-                {notifCount > 0 && (
-                  <span className="notif-count-pill">{notifCount}</span>
-                )}
-              </div>
-              <button
-                type="button"
-                className="qty-btn"
-                onClick={() => setShowNotifs(false)}
-                aria-label="Close"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="notif-modal-body">
-              {loadingNotifs && notifCount === 0 ? (
-                <p style={{ color: "var(--muted)", margin: 0 }}>
-                  Loading notifications...
-                </p>
-              ) : notifCount === 0 ? (
-                <p style={{ color: "var(--muted)", margin: 0 }}>
-                  No new notifications.
-                </p>
-              ) : (
-                <>
-                  {friendReqs.length > 0 && (
-                    <div className="notif-section">
-                      <div className="notif-section-title">
-                        Friend Requests ({friendReqs.length})
-                      </div>
-                      {friendReqs.map((req) => (
-                        <div key={req.id} className="notif-item-row">
-                          <div>
-                            <strong>{req.requesterName}</strong>
-                            <div className="notif-item-sub">
-                              wants to add you as a friend
-                            </div>
-                          </div>
-                          <div className="notif-item-actions">
-                            <button
-                              type="button"
-                              className="btn primary btn-compact"
-                              disabled={busyId === req.id}
-                              onClick={() => handleFriendResponse(req.id, true)}
-                            >
-                              <Check size={14} /> Accept
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-compact"
-                              disabled={busyId === req.id}
-                              onClick={() =>
-                                handleFriendResponse(req.id, false)
-                              }
-                            >
-                              <X size={14} /> Decline
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {groupInvites.length > 0 && (
-                    <div className="notif-section">
-                      <div className="notif-section-title">
-                        Group Invitations ({groupInvites.length})
-                      </div>
-                      {groupInvites.map((inv) => (
-                        <div key={inv.id} className="notif-item-row">
-                          <div>
-                            <strong>{inv.groupName}</strong>
-                            <div className="notif-item-sub">
-                              invited by {inv.inviterName}
-                            </div>
-                          </div>
-                          <div className="notif-item-actions">
-                            <button
-                              type="button"
-                              className="btn primary btn-compact"
-                              disabled={busyId === inv.id}
-                              onClick={() => handleGroupResponse(inv.id, true)}
-                            >
-                              <Check size={14} /> Accept
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-compact"
-                              disabled={busyId === inv.id}
-                              onClick={() => handleGroupResponse(inv.id, false)}
-                            >
-                              <X size={14} /> Decline
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

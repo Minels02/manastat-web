@@ -467,26 +467,102 @@ function CardInfoModal({ card, onClose }) {
 // ============================================================================
 // MODAL: PUBLIC DECK CARD LIST (READ-ONLY)
 // ============================================================================
+function ManaSymbols({ cost, size = 15 }) {
+  if (!cost) return null;
+  const parts = String(cost).split("//");
+
+  return (
+    <span className="prof-mana-icons">
+      {parts.map((part, pIdx) => {
+        const tokens = part.match(/\{[^}]+\}/g) || [];
+        return (
+          <span key={pIdx} className="prof-mana-part">
+            {pIdx > 0 && <span className="prof-mana-sep">//</span>}
+            {tokens.map((tok, i) => {
+              const sym = tok.slice(1, -1).replace(/\//g, "").toUpperCase();
+              return (
+                <img
+                  key={`${pIdx}-${sym}-${i}`}
+                  src={`https://svgs.scryfall.io/card-symbols/${encodeURIComponent(sym)}.svg`}
+                  alt={tok}
+                  width={size}
+                  height={size}
+                  className="prof-mana-svg"
+                  loading="lazy"
+                />
+              );
+            })}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+// ============================================================================
+// MODAL: PUBLIC DECK CARD LIST (READ-ONLY)
+// ============================================================================
 function PublicDeckCardsModal({ deck, onClose }) {
   const [cards, setCards] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [hoveredImg, setHoveredImg] = useState("");
+  const [hoveredCard, setHoveredCard] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
     async function loadDeckCards() {
       setLoading(true);
       try {
-        if (Array.isArray(deck.cards_json) && deck.cards_json.length > 0) {
-          if (!cancelled) setCards(deck.cards_json);
-          return;
+        const jsonByName = new Map();
+        if (Array.isArray(deck.cards_json)) {
+          for (const jc of deck.cards_json) {
+            if (jc?.name) jsonByName.set(String(jc.name).toLowerCase(), jc);
+          }
         }
-        const { data } = await supabase
+
+        const { data: dbRows } = await supabase
           .from("deck_cards")
           .select("*")
           .eq("deck_id", deck.id)
           .order("name", { ascending: true });
-        if (!cancelled) setCards(data || []);
+
+        let merged = [];
+        if (Array.isArray(dbRows) && dbRows.length > 0) {
+          merged = dbRows.map((c) => {
+            const extra = jsonByName.get(String(c.name || "").toLowerCase()) || {};
+            const rawPrice =
+              c.price_eur !== null && c.price_eur !== undefined
+                ? Number(c.price_eur)
+                : extra.price_eur !== null && extra.price_eur !== undefined
+                ? Number(extra.price_eur)
+                : null;
+            return {
+              ...extra,
+              ...c,
+              foil: Boolean(c.foil ?? extra.foil),
+              is_proxy: Boolean(c.is_proxy ?? extra.is_proxy),
+              price_eur: rawPrice !== null && !Number.isNaN(rawPrice) ? rawPrice : null,
+            };
+          });
+        } else if (Array.isArray(deck.cards_json)) {
+          merged = deck.cards_json.map((c) => {
+            const rawPrice =
+              c.price_eur !== null && c.price_eur !== undefined ? Number(c.price_eur) : null;
+            return {
+              ...c,
+              price_eur: rawPrice !== null && !Number.isNaN(rawPrice) ? rawPrice : null,
+            };
+          });
+        }
+
+        if (!cancelled) {
+          setCards(merged);
+          setHoveredCard(
+            merged.find((c) => c.is_commander) ||
+              merged.find((c) => c.card_image_url || c.image_url) ||
+              merged[0] ||
+              null
+          );
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -515,14 +591,34 @@ function PublicDeckCardsModal({ deck, onClose }) {
     [cards]
   );
 
+  const totalEur = useMemo(
+    () =>
+      cards.reduce((sum, c) => {
+        if (c.is_proxy) return sum;
+        const qty = Math.max(1, Number(c.quantity || 1));
+        const unit = typeof c.price_eur === "number" ? c.price_eur : 0;
+        return sum + qty * unit;
+      }, 0),
+    [cards]
+  );
+
+  const hoveredImg = toNormalCardUrl(
+    hoveredCard?.card_image_url || hoveredCard?.image_url || ""
+  );
+
   return (
     <div className="prof-modal-overlay" onClick={onClose}>
       <div className="prof-modal prof-modal-xl" onClick={(e) => e.stopPropagation()}>
         <div className="prof-modal-header">
           <div>
             <h3>{deck.name}</h3>
-            <div style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
-              {deck.format || deck.type || "Deck"} · {totalCount} cards
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 3, flexWrap: "wrap" }}>
+              <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
+                {deck.format || deck.type || "Deck"} · {totalCount} cards
+              </span>
+              {totalEur > 0 && (
+                <span className="prof-deck-total-price">€ {totalEur.toFixed(2)}</span>
+              )}
             </div>
           </div>
           <button type="button" className="qty-btn" onClick={onClose}>
@@ -545,22 +641,35 @@ function PublicDeckCardsModal({ deck, onClose }) {
                       {cat} ({catCount})
                     </div>
                     {list.map((c, idx) => {
-                      const img = toNormalCardUrl(c.card_image_url || c.image_url || "");
+                      const qty = Math.max(1, Number(c.quantity || 1));
+                      const rowPrice =
+                        !c.is_proxy && typeof c.price_eur === "number"
+                          ? c.price_eur * qty
+                          : null;
+                      const isActive =
+                        hoveredCard &&
+                        (hoveredCard.id ? hoveredCard.id === c.id : hoveredCard.name === c.name);
+
                       return (
                         <div
                           key={`${c.id || c.name}-${idx}`}
-                          className="prof-deck-card-row"
-                          onMouseEnter={() => img && setHoveredImg(img)}
-                          onClick={() => img && setHoveredImg(img)}
+                          className={`prof-deck-card-row ${isActive ? "active" : ""}`}
+                          onMouseEnter={() => setHoveredCard(c)}
+                          onClick={() => setHoveredCard(c)}
                         >
-                          <span className="prof-deck-qty">{c.quantity || 1}x</span>
-                          <span style={{ flex: 1, fontWeight: 500 }}>{c.name}</span>
-                          {c.foil && <span className="set-badge">✨ Foil</span>}
-                          {c.mana_cost && (
-                            <span style={{ color: "var(--muted)", fontSize: "0.78rem" }}>
-                              {c.mana_cost}
-                            </span>
-                          )}
+                          <span className="prof-deck-qty">{qty}x</span>
+                          <span className="prof-deck-card-name">
+                            {c.name}
+                            {c.foil && <span className="set-badge" style={{ marginLeft: 6 }}>✨ Foil</span>}
+                            {c.is_proxy && <span className="prof-proxy-pill">PROXY</span>}
+                          </span>
+
+                          <div className="prof-deck-row-right">
+                            <ManaSymbols cost={c.mana_cost} size={15} />
+                            {rowPrice !== null && (
+                              <span className="prof-deck-row-price">€ {rowPrice.toFixed(2)}</span>
+                            )}
+                          </div>
                         </div>
                       );
                     })}
@@ -570,8 +679,45 @@ function PublicDeckCardsModal({ deck, onClose }) {
             </div>
 
             <div className="prof-deck-preview-pane">
-              {hoveredImg ? (
-                <img src={hoveredImg} alt="Card preview" className="prof-deck-preview-img" />
+              {hoveredCard ? (
+                <>
+                  <div className={`prof-deck-preview-img-wrap ${hoveredCard.foil ? "is-foil" : ""}`}>
+                    {hoveredImg ? (
+                      <img src={hoveredImg} alt={hoveredCard.name} className="prof-deck-preview-img" />
+                    ) : (
+                      <div className="prof-card-empty" style={{ height: 320 }}>
+                        {hoveredCard.name}
+                      </div>
+                    )}
+                    {hoveredCard.foil && <span className="prof-foil-badge">✨ Foil</span>}
+                  </div>
+
+                  <div className="prof-deck-preview-meta">
+                    <div className="prof-deck-preview-head">
+                      <strong>{hoveredCard.name}</strong>
+                      <ManaSymbols cost={hoveredCard.mana_cost} size={14} />
+                    </div>
+
+                    {hoveredCard.type_line && (
+                      <div className="prof-deck-preview-type">{hoveredCard.type_line}</div>
+                    )}
+
+                    <div className="prof-deck-preview-price-row">
+                      <span style={{ color: "var(--muted)" }}>Price:</span>
+                      <strong style={{ color: "#7ee787" }}>
+                        {hoveredCard.is_proxy
+                          ? "Proxy"
+                          : typeof hoveredCard.price_eur === "number"
+                          ? `€ ${hoveredCard.price_eur.toFixed(2)}`
+                          : "N/A"}
+                      </strong>
+                    </div>
+
+                    {hoveredCard.oracle_text && (
+                      <div className="prof-deck-preview-oracle">{hoveredCard.oracle_text}</div>
+                    )}
+                  </div>
+                </>
               ) : (
                 <div className="prof-card-empty" style={{ height: 320 }}>
                   Hover or click on a card to preview it
