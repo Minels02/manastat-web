@@ -1686,12 +1686,3 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
   );
 }
 
-.kpi-box-clickable {
-  cursor: pointer;
-  transition: border-color 0.15s ease, transform 0.15s ease;
-}
-
-.kpi-box-clickable:hover {
-  border-color: var(--accent);
-  transform: translateY(-1px);
-}
