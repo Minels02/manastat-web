@@ -349,16 +349,22 @@ export default function GroupsPage({ userId }) {
 
   async function handleRespondInvite(inv, accept) {
     if (accept) {
-      const { error: joinErr } = await supabase
-        .from("group_members")
-        .upsert({ group_id: inv.group_id, user_id: userId }, { onConflict: "group_id,user_id" });
-      if (joinErr) {
-        window.alert(`Error joining group: ${joinErr.message}`);
+      const { error } = await supabase.rpc("accept_group_invitation", {
+        p_invitation_id: inv.id,
+      });
+      if (error) {
+        window.alert(`Errore ingresso nel gruppo: ${error.message}`);
         return;
       }
-      await supabase.from("group_invitations").update({ status: "accepted" }).eq("id", inv.id);
     } else {
-      await supabase.from("group_invitations").update({ status: "declined" }).eq("id", inv.id);
+      const { error } = await supabase
+        .from("group_invitations")
+        .update({ status: "declined" })
+        .eq("id", inv.id);
+      if (error) {
+        window.alert(`Errore rifiuto invito: ${error.message}`);
+        return;
+      }
     }
     loadMyGroups();
   }

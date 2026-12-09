@@ -765,6 +765,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
   const [showAddWishlist, setShowAddWishlist] = useState(false);
   const [inspectCard, setInspectCard] = useState(null);
   const [inspectDeck, setInspectDeck] = useState(null);
+  const [showFriendsModal, setShowFriendsModal] = useState(false);
 
   // Wishlist Drag & Drop state
   const [dragIndex, setDragIndex] = useState(null);
@@ -1212,7 +1213,11 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
         </div>
 
         {isMe && (
-          <div className="kpi-box">
+          <div
+            className="kpi-box kpi-box-clickable"
+            onClick={() => setShowFriendsModal(true)}
+            title="Show friends list"
+          >
             <div className="kpi-label">Friends</div>
             <div className="kpi-val">{friends.length}</div>
             <div className="prof-kpi-sub">
@@ -1617,6 +1622,76 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
       {inspectDeck && (
         <PublicDeckCardsModal deck={inspectDeck} onClose={() => setInspectDeck(null)} />
       )}
+      {showFriendsModal && (
+        <div
+          className="prof-modal-overlay"
+          onClick={() => setShowFriendsModal(false)}
+        >
+          <div className="prof-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="prof-modal-header">
+              <h3>My Friends ({friends.length})</h3>
+              <button
+                type="button"
+                className="qty-btn"
+                onClick={() => setShowFriendsModal(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {friends.length === 0 ? (
+              <p style={{ color: "var(--muted)", margin: 0 }}>
+                You don&apos;t have any connected friends yet.
+              </p>
+            ) : (
+              <div className="lb-list" style={{ maxHeight: 380, overflowY: "auto" }}>
+                {friends.map((f) => (
+                  <div key={f.friendshipId} className="lb-row">
+                    <AvatarCircle name={f.nickname} url={f.avatar_url} size={36} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 700 }}>{f.nickname}</div>
+                      {f.bio && (
+                        <div
+                          style={{
+                            fontSize: "0.78rem",
+                            color: "var(--muted)",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {f.bio}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-compact"
+                      onClick={() => {
+                        setShowFriendsModal(false);
+                        setActiveSubTab("showcase");
+                        setViewingUserId(f.userId);
+                      }}
+                    >
+                      Visit Profile
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
+}
+
+.kpi-box-clickable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.kpi-box-clickable:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
 }
