@@ -8,6 +8,7 @@ import ProfilePage from "./pages/ProfilePage";
 import MyDecksPage from "./pages/MyDecksPage";
 import DeckDetailPage from "./pages/DeckDetailPage";
 import ExplorePage from "./pages/ExplorePage";
+import SharedDeckPage from "./pages/SharedDeckPage";
 
 const PAGE_TITLES = {
   decks: "My Decks",
@@ -17,11 +18,19 @@ const PAGE_TITLES = {
   profile: "My Profile",
 };
 
+function getSharedDeckIdFromUrl() {
+  const match = window.location.pathname.match(/^\/deck\/([0-9a-fA-F-]{36})\/?$/);
+  if (match) return match[1];
+  const params = new URLSearchParams(window.location.search);
+  return params.get("deck") || null;
+}
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [checking, setChecking] = useState(true);
   const [activeTab, setActiveTab] = useState("decks");
   const [selectedDeck, setSelectedDeck] = useState(null);
+  const [sharedDeckId, setSharedDeckId] = useState(() => getSharedDeckIdFromUrl());
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -33,8 +42,27 @@ export default function App() {
       setSession(nextSession ?? null);
     });
 
-    return () => sub.subscription.unsubscribe();
+    const onPopState = () => setSharedDeckId(getSharedDeckIdFromUrl());
+    window.addEventListener("popstate", onPopState);
+
+    return () => {
+      sub.subscription.unsubscribe();
+      window.removeEventListener("popstate", onPopState);
+    };
   }, []);
+
+  if (sharedDeckId) {
+    return (
+      <SharedDeckPage
+        deckId={sharedDeckId}
+        session={session}
+        onExitShared={() => {
+          window.history.pushState({}, "", "/");
+          setSharedDeckId(null);
+        }}
+      />
+    );
+  }
 
   if (checking) {
     return (

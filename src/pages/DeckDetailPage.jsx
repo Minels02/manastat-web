@@ -2107,6 +2107,33 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
       content: formatDecklistText(snapshot),
     });
   }
+  async function handleShareDeck() {
+    setError('');
+    setStatusMsg('');
+    if (!deckData.share_enabled) {
+      const { error: upErr } = await supabase
+        .from('decks')
+        .update({ share_enabled: true })
+        .eq('id', deckData.id)
+        .eq('owner_id', user.id);
+
+      if (upErr) {
+        setError('Error enabling share link: ' + upErr.message);
+        return;
+      }
+      const updated = { ...deckData, share_enabled: true };
+      setDeckData(updated);
+      onDeckUpdated?.(updated);
+    }
+
+    const shareUrl = `${window.location.origin}/deck/${deckData.id}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setStatusMsg('Share link copied to clipboard!');
+    } catch {
+      window.prompt('Copy this share link:', shareUrl);
+    }
+  }
 
   return (
     <div className="ms-page">
@@ -2115,6 +2142,9 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           ← My Decks
         </button>
         <div className="ms-header-actions">
+          <button type="button" className="ms-btn-ghost" onClick={handleShareDeck}>
+            Share Link
+          </button>
           <button type="button" className="ms-btn-ghost" onClick={handleRenameDeck}>
             Rename
           </button>
