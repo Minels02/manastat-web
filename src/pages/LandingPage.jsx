@@ -46,44 +46,34 @@ export default function LandingPage({ onOpenAuth }) {
         flexDirection: "column",
       }}
     >
-      {/* Top Navbar */}
+      {/* Top Navbar (solo bottoni in alto a destra) */}
       <header
         style={{
           width: "100%",
           maxWidth: 1200,
           margin: "0 auto",
-          padding: "20px 24px",
+          padding: "16px 24px 0",
           display: "flex",
-          justifyContent: "space-between",
+          justifyContent: "flex-end",
           alignItems: "center",
-          gap: 16,
+          gap: 10,
           boxSizing: "border-box",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <img
-            src="/logo-transparent.png"
-            alt="LotusStat"
-            style={{ height: 44, width: "auto", objectFit: "contain" }}
-          />
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button
-            type="button"
-            className="ms-btn-ghost"
-            onClick={() => onOpenAuth("signin")}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            className="ms-btn-primary"
-            onClick={() => onOpenAuth("signup")}
-          >
-            Get Started
-          </button>
-        </div>
+        <button
+          type="button"
+          className="ms-btn-ghost"
+          onClick={() => onOpenAuth("signin")}
+        >
+          Sign In
+        </button>
+        <button
+          type="button"
+          className="ms-btn-primary"
+          onClick={() => onOpenAuth("signup")}
+        >
+          Get Started
+        </button>
       </header>
 
       {/* Hero Section */}
@@ -92,7 +82,7 @@ export default function LandingPage({ onOpenAuth }) {
           width: "100%",
           maxWidth: 1200,
           margin: "0 auto",
-          padding: "48px 24px 64px",
+          padding: "0 24px 64px",
           boxSizing: "border-box",
           flex: 1,
         }}
@@ -101,26 +91,27 @@ export default function LandingPage({ onOpenAuth }) {
           style={{
             textAlign: "center",
             maxWidth: 780,
-            margin: "0 auto 56px",
+            margin: "0 auto 48px",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            gap: 20,
+            gap: 18,
           }}
         >
-          <span
+          <img
+            src="/logo-transparent.png"
+            alt="LotusStat"
             style={{
-              display: "inline-block",
-              padding: "6px 14px",
-              borderRadius: 999,
-              fontSize: "0.8rem",
-              fontWeight: 600,
-              letterSpacing: 0.4,
-              color: "#93c5fd",
-              background: "rgba(46, 134, 222, 0.14)",
-              border: "1px solid rgba(46, 134, 222, 0.35)",
+              height: 300,
+              width: "auto",
+              maxWidth: "90%",
+              objectFit: "contain",
+              marginTop: -40,
+              marginBottom: -30,
             }}
-          >
+          />
+
+          <span>
             MAGIC: THE GATHERING COMPANION
           </span>
 

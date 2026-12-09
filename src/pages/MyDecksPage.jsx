@@ -143,6 +143,80 @@ export default function MyDecksPage({ user, onOpenDeck }) {
   const [newPublic, setNewPublic] = useState(false);
   const [creating, setCreating] = useState(false);
 
+  const [cmdSlot1, setCmdSlot1] = useState(null);
+  const [cmdSlot2, setCmdSlot2] = useState(null);
+  const [activeCmdSlot, setActiveCmdSlot] = useState(1);
+  const [cmdQuery, setCmdQuery] = useState('');
+  const [cmdResults, setCmdResults] = useState([]);
+  const [cmdLoading, setCmdLoading] = useState(false);
+
+  const isNewCommanderFormat = /commander|brawl|edh/i.test(newFormat);
+
+  function closeCreateModal() {
+    setShowCreateModal(false);
+    setNewName('');
+    setNewFormat('Commander');
+    setNewPublic(false);
+    setCmdSlot1(null);
+    setCmdSlot2(null);
+    setActiveCmdSlot(1);
+    setCmdQuery('');
+    setCmdResults([]);
+  }
+
+  useEffect(() => {
+    if (!showCreateModal || !isNewCommanderFormat) {
+      setCmdResults([]);
+      return;
+    }
+    const q = cmdQuery.trim();
+    if (q.length < 2) {
+      setCmdResults([]);
+      return;
+    }
+    const t = setTimeout(async () => {
+      setCmdLoading(true);
+      try {
+        let res = await fetch(
+          `https://api.scryfall.com/cards/search?q=${encodeURIComponent(
+            `${q} is:commander`
+          )}&unique=cards`
+        );
+        let json = res.ok ? await res.json() : null;
+        if (!json || !json.data?.length) {
+          res = await fetch(
+            `https://api.scryfall.com/cards/search?q=${encodeURIComponent(q)}&unique=cards`
+          );
+          json = res.ok ? await res.json() : { data: [] };
+        }
+        setCmdResults((json.data || []).slice(0, 12));
+      } catch {
+        setCmdResults([]);
+      } finally {
+        setCmdLoading(false);
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [cmdQuery, showCreateModal, isNewCommanderFormat]);
+
+  function handlePickNewCommander(sc) {
+    if (activeCmdSlot === 1) {
+      if (cmdSlot2 && String(cmdSlot2.name || '').toLowerCase() === sc.name.toLowerCase()) {
+        setCmdSlot2(null);
+      }
+      setCmdSlot1(sc);
+    } else {
+      if (cmdSlot1 && String(cmdSlot1.name || '').toLowerCase() === sc.name.toLowerCase()) return;
+      if (!cmdSlot1) setCmdSlot1(sc);
+      else setCmdSlot2(sc);
+    }
+    if (!newName.trim()) {
+      setNewName(sc.name);
+    }
+    setCmdQuery('');
+    setCmdResults([]);
+  }
+
   const fetchDecksAndStats = useCallback(async () => {
     if (!user?.id) return;
     setLoading(true);
@@ -351,28 +425,104 @@ export default function MyDecksPage({ user, onOpenDeck }) {
 
   async function handleCreateDeck(e) {
     e.preventDefault();
-    const trimmed = newName.trim();
+    const chosenCommanders = isNewCommanderFormat ? [cmdSlot1, cmdSlot2].filter(Boolean) : [];
+    const trimmed =
+      newName.trim() || chosenCommanders.map((c) => c.name).filter(Boolean).join(' & ');
     if (!trimmed) return;
+
     setCreating(true);
     setError('');
     try {
+      const cardsJson = chosenCommanders.map((sc) => {
+        const normalUrl =
+          sc.image_uris?.normal ||
+          sc.card_faces?.[0]?.image_uris?.normal ||
+          sc.image_uris?.art_crop ||
+          '';
+        const mc =
+          sc.mana_cost ||
+          (sc.card_faces || [])
+            .map((f) => f.mana_cost)
+            .filter(Boolean)
+            .join(' // ') ||
+          '';
+        const ot =
+          sc.oracle_text ||
+          (sc.card_faces || [])
+            .map((f) => f.oracle_text)
+            .filter(Boolean)
+            .join('\n---\n') ||
+          '';
+        const rawPrice = sc.prices?.eur || sc.prices?.eur_foil;
+        const parsedPrice = parseFloat(rawPrice);
+
+        return {
+          name: sc.name || '',
+          quantity: 1,
+          type_line: sc.type_line || '',
+          mana_cost: mc,
+          oracle_text: ot,
+          image_url: normalUrl,
+          scryfall_id: sc.id || '',
+          is_commander: true,
+          color_identity: Array.isArray(sc.color_identity) ? sc.color_identity : [],
+          foil: false,
+          is_proxy: false,
+          price_eur: Number.isFinite(parsedPrice) ? parsedPrice : null,
+          set: (sc.set || '').toLowerCase(),
+          set_name: sc.set_name || '',
+          collector_number: sc.collector_number || '',
+        };
+      });
+
+      const firstCmd = chosenCommanders[0];
+      const bgUrl = firstCmd
+        ? firstCmd.image_uris?.art_crop ||
+          firstCmd.card_faces?.[0]?.image_uris?.art_crop ||
+          firstCmd.image_uris?.normal ||
+          firstCmd.card_faces?.[0]?.image_uris?.normal ||
+          null
+        : null;
+
+      const insertPayload = {
+        owner_id: user.id,
+        name: trimmed,
+        type: newFormat,
+        is_public: newPublic,
+        ...(cardsJson.length > 0 ? { cards_json: cardsJson } : {}),
+        ...(bgUrl ? { bg_image_url: bgUrl, bg_offset_y: 0.5 } : {}),
+      };
+
       const { data, error: insErr } = await supabase
         .from('decks')
-        .insert({
-          owner_id: user.id,
-          name: trimmed,
-          type: newFormat,
-          is_public: newPublic,
-        })
+        .insert(insertPayload)
         .select()
         .single();
 
       if (insErr) throw insErr;
+
+      if (cardsJson.length > 0) {
+        const dbRows = cardsJson.map((c) => ({
+          deck_id: data.id,
+          scryfall_id: c.scryfall_id,
+          name: c.name,
+          type_line: c.type_line,
+          oracle_text: c.oracle_text,
+          mana_cost: c.mana_cost,
+          image_url: c.image_url,
+          quantity: 1,
+          is_commander: true,
+        }));
+        await supabase.from('deck_cards').insert(dbRows);
+
+        const ci = extractCommanderColorIdentity(cardsJson);
+        if (ci.length > 0) {
+          setCiByDeck((prev) => ({ ...prev, [data.id]: ci }));
+        }
+      }
+
       setDecks((prev) => [data, ...prev]);
-      setNewName('');
-      setNewFormat('Commander');
-      setNewPublic(false);
-      setShowCreateModal(false);
+      closeCreateModal();
     } catch (err) {
       setError(err.message || 'Error creating deck.');
     } finally {
@@ -607,19 +757,16 @@ export default function MyDecksPage({ user, onOpenDeck }) {
       )}
 
       {showCreateModal && (
-        <div className="ms-modal-backdrop" onClick={() => setShowCreateModal(false)}>
+        <div className="ms-modal-backdrop" onClick={closeCreateModal}>
           <form
             className="ms-modal ms-create-modal"
+            style={{ maxWidth: isNewCommanderFormat ? 620 : 460, width: '95%' }}
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleCreateDeck}
           >
             <div className="ms-modal-header">
               <h3>New Deck</h3>
-              <button
-                type="button"
-                className="ms-icon-btn"
-                onClick={() => setShowCreateModal(false)}
-              >
+              <button type="button" className="ms-icon-btn" onClick={closeCreateModal}>
                 ✕
               </button>
             </div>
@@ -633,7 +780,7 @@ export default function MyDecksPage({ user, onOpenDeck }) {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 autoFocus
-                required
+                required={!isNewCommanderFormat || (!cmdSlot1 && !cmdSlot2)}
               />
             </div>
 
@@ -652,6 +799,107 @@ export default function MyDecksPage({ user, onOpenDeck }) {
               </select>
             </div>
 
+            {isNewCommanderFormat && (
+              <div className="ms-form-field" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <label>Commander &amp; Partner (optional)</label>
+
+                <div className="ms-cmd-slots-grid">
+                  <div
+                    className={`ms-cmd-slot-card ${activeCmdSlot === 1 ? 'active' : ''}`}
+                    onClick={() => setActiveCmdSlot(1)}
+                  >
+                    <div className="ms-cmd-slot-top">
+                      <span className="ms-cmd-slot-label">Commander</span>
+                      {cmdSlot1 && (
+                        <button
+                          type="button"
+                          className="ms-cmd-slot-clear"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCmdSlot1(cmdSlot2);
+                            setCmdSlot2(null);
+                            setActiveCmdSlot(1);
+                          }}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                    <div className={`ms-cmd-slot-value ${cmdSlot1 ? '' : 'empty'}`}>
+                      {cmdSlot1 ? cmdSlot1.name : 'Click to choose...'}
+                    </div>
+                  </div>
+
+                  <div
+                    className={`ms-cmd-slot-card ${activeCmdSlot === 2 ? 'active' : ''}`}
+                    onClick={() => setActiveCmdSlot(2)}
+                  >
+                    <div className="ms-cmd-slot-top">
+                      <span className="ms-cmd-slot-label">Partner (optional)</span>
+                      {cmdSlot2 && (
+                        <button
+                          type="button"
+                          className="ms-cmd-slot-clear"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCmdSlot2(null);
+                            setActiveCmdSlot(2);
+                          }}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                    <div className={`ms-cmd-slot-value ${cmdSlot2 ? '' : 'empty'}`}>
+                      {cmdSlot2 ? cmdSlot2.name : '+ Add Partner'}
+                    </div>
+                  </div>
+                </div>
+
+                <input
+                  type="text"
+                  className="ms-input"
+                  placeholder={
+                    activeCmdSlot === 1
+                      ? 'Search Commander on Scryfall...'
+                      : 'Search Partner / Background on Scryfall...'
+                  }
+                  value={cmdQuery}
+                  onChange={(e) => setCmdQuery(e.target.value)}
+                />
+
+                {cmdLoading && <div className="ms-muted">Searching Scryfall...</div>}
+
+                {cmdResults.length > 0 && (
+                  <div className="ms-search-visual-grid" style={{ maxHeight: 240, overflowY: 'auto' }}>
+                    {cmdResults.map((sc) => {
+                      const img =
+                        sc.image_uris?.normal || sc.card_faces?.[0]?.image_uris?.normal || '';
+                      return (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          className="ms-search-grid-tile"
+                          onClick={() => handlePickNewCommander(sc)}
+                        >
+                          <div className="ms-search-tile-art">
+                            {img ? (
+                              <img src={img} alt={sc.name} loading="lazy" />
+                            ) : (
+                              <div className="ms-hover-placeholder">{sc.name}</div>
+                            )}
+                          </div>
+                          <div className="ms-grid-tile-name" title={sc.name}>
+                            {sc.name}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             <label className="ms-checkbox-row">
               <input
                 type="checkbox"
@@ -662,11 +910,7 @@ export default function MyDecksPage({ user, onOpenDeck }) {
             </label>
 
             <div className="ms-modal-footer">
-              <button
-                type="button"
-                className="ms-btn-ghost"
-                onClick={() => setShowCreateModal(false)}
-              >
+              <button type="button" className="ms-btn-ghost" onClick={closeCreateModal}>
                 Cancel
               </button>
               <button type="submit" className="ms-btn-primary" disabled={creating}>

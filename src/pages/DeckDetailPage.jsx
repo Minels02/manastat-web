@@ -380,8 +380,8 @@ function WinrateTrendChart({ history, mode, rangeDays, changelog, onClickModDay 
     });
   }, [history, mode, rangeDays]);
 
-  const width = 640;
-  const height = 210;
+  const width = 960;
+  const height = 185;
   const padL = 38;
   const padR = 32;
   const padT = 18;
@@ -460,7 +460,11 @@ function WinrateTrendChart({ history, mode, rangeDays, changelog, onClickModDay 
 
   return (
     <div className="ms-trend-svg-wrap">
-      <svg viewBox={`0 0 ${width} ${height}`} className="ms-trend-svg">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="ms-trend-svg"
+        style={{ width: '100%', height: 'auto', display: 'block' }}
+      >
         {[0, 25, 50, 75, 100].map((v) => {
           const y = getY(v);
           return (
@@ -602,6 +606,13 @@ function SessionHistoryCalendar({ history, onDeleteRow }) {
     }
   }
 
+  function goToToday() {
+    const d = new Date();
+    setViewYear(d.getFullYear());
+    setViewMonth(d.getMonth());
+    setSelectedDay(todayIso());
+  }
+
   return (
     <div className="ms-cal-layout">
       <div>
@@ -610,9 +621,14 @@ function SessionHistoryCalendar({ history, onDeleteRow }) {
             ←
           </button>
           <span className="ms-cal-month-label">{monthLabel}</span>
-          <button type="button" className="ms-btn-ghost ms-btn-sm" onClick={nextMonth}>
-            →
-          </button>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button type="button" className="ms-btn-ghost ms-btn-sm" onClick={goToToday}>
+              Today
+            </button>
+            <button type="button" className="ms-btn-ghost ms-btn-sm" onClick={nextMonth}>
+              →
+            </button>
+          </div>
         </div>
 
         <div className="ms-cal-weekdays">
@@ -669,10 +685,20 @@ function SessionHistoryCalendar({ history, onDeleteRow }) {
               const l = Math.max(0, m - w);
               const wr = m > 0 ? ((w / m) * 100).toFixed(0) : '0';
               return (
-                <div key={r.id} className="ms-history-row">
-                  <span className="ms-history-score">
-                    {w}W - {l}L <span className="ms-muted">({m}M · {wr}%)</span>
-                  </span>
+                <div key={r.id} className="ms-history-row" style={{ alignItems: 'flex-start' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span className="ms-history-score">
+                      {w}W - {l}L <span className="ms-muted">({m}M · {wr}%)</span>
+                    </span>
+                    {r.notes && (
+                      <span
+                        className="ms-muted"
+                        style={{ fontSize: '0.82rem', whiteSpace: 'pre-wrap' }}
+                      >
+                        {r.notes}
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     className="ms-btn-ghost ms-btn-sm"
@@ -689,7 +715,300 @@ function SessionHistoryCalendar({ history, onDeleteRow }) {
     </div>
   );
 }
+/* ===== LOG SESSION MODAL (CALENDAR + MATCHES/WINS + NOTES) ===== */
+function LogSessionModal({ deckName, onClose, onSave }) {
+  const now = new Date();
+  const [viewYear, setViewYear] = useState(now.getFullYear());
+  const [viewMonth, setViewMonth] = useState(now.getMonth());
+  const [selectedDay, setSelectedDay] = useState(todayIso());
+  const [matches, setMatches] = useState(1);
+  const [wins, setWins] = useState(0);
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
 
+  const monthLabel = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const cells = useMemo(() => {
+    const first = new Date(viewYear, viewMonth, 1);
+    const startOffset = (first.getDay() + 6) % 7; // Mon = 0
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const arr = [];
+    for (let i = 0; i < startOffset; i++) arr.push(null);
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      arr.push({ dayNum: d, iso });
+    }
+    return arr;
+  }, [viewYear, viewMonth]);
+
+  function prevMonth() {
+    if (viewMonth === 0) {
+      setViewMonth(11);
+      setViewYear((y) => y - 1);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  }
+
+  function nextMonth() {
+    if (viewMonth === 11) {
+      setViewMonth(0);
+      setViewYear((y) => y + 1);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  }
+
+  function handleSelectToday() {
+    const d = new Date();
+    setViewYear(d.getFullYear());
+    setViewMonth(d.getMonth());
+    setSelectedDay(todayIso());
+  }
+
+  function updateMatches(nextVal) {
+    const clamped = Math.max(1, Number(nextVal) || 1);
+    setMatches(clamped);
+    if (wins > clamped) setWins(clamped);
+  }
+
+  function updateWins(nextVal) {
+    const clamped = Math.max(0, Math.min(Number(nextVal) || 0, matches));
+    setWins(clamped);
+  }
+
+  const losses = Math.max(0, matches - wins);
+  const wr = matches > 0 ? ((wins / matches) * 100).toFixed(0) : '0';
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSave({
+        playedOn: selectedDay || todayIso(),
+        matches,
+        wins,
+        notes: notes.trim() || null,
+      });
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="ms-modal-backdrop" onClick={onClose}>
+      <div
+        className="ms-modal"
+        style={{ maxWidth: 740, width: '95%', overflowX: 'hidden' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="ms-modal-header">
+          <div>
+            <h3>Log Match Session</h3>
+            <p className="ms-muted">{deckName}</p>
+          </div>
+          <button type="button" className="ms-icon-btn" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gap: 20,
+              alignItems: 'start',
+            }}
+          >
+            {/* Colonna sinistra: Calendario + tasto Today */}
+            <div style={{ minWidth: 0 }}>
+              <div className="ms-cal-header" style={{ marginBottom: 10 }}>
+                <button type="button" className="ms-btn-ghost ms-btn-sm" onClick={prevMonth}>
+                  ←
+                </button>
+                <span className="ms-cal-month-label">{monthLabel}</span>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="ms-btn-ghost ms-btn-sm"
+                    onClick={handleSelectToday}
+                  >
+                    Today
+                  </button>
+                  <button type="button" className="ms-btn-ghost ms-btn-sm" onClick={nextMonth}>
+                    →
+                  </button>
+                </div>
+              </div>
+
+              <div className="ms-cal-weekdays">
+                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => (
+                  <div key={w}>{w}</div>
+                ))}
+              </div>
+
+              <div className="ms-cal-grid">
+                {cells.map((cell, idx) => {
+                  if (!cell) {
+                    return (
+                      <div
+                        key={`empty-${idx}`}
+                        className="ms-cal-cell empty"
+                        style={{ minHeight: 38, height: 38 }}
+                      />
+                    );
+                  }
+                  const isToday = cell.iso === todayIso();
+                  const isSelected = cell.iso === selectedDay;
+                  return (
+                    <button
+                      key={cell.iso}
+                      type="button"
+                      className={`ms-cal-cell ${isSelected ? 'selected' : ''}`}
+                      style={{
+                        minHeight: 38,
+                        height: 38,
+                        justifyContent: 'center',
+                        borderColor: isToday && !isSelected ? '#3b82f6' : undefined,
+                      }}
+                      onClick={() => setSelectedDay(cell.iso)}
+                    >
+                      <span className="ms-cal-day-num">{cell.dayNum}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Colonna destra: Partite, Vittorie e Note */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '8px 12px',
+                  borderRadius: 8,
+                  background: 'rgba(255,255,255,0.04)',
+                  border: '1px solid rgba(148,163,184,0.16)',
+                }}
+              >
+                <span className="ms-muted" style={{ fontSize: '0.85rem' }}>
+                  Selected date
+                </span>
+                <strong>{selectedDay}</strong>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div style={{ minWidth: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', marginBottom: 6 }}>
+                    Matches
+                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="ms-qty-btn"
+                      style={{ flexShrink: 0 }}
+                      disabled={matches <= 1}
+                      onClick={() => updateMatches(matches - 1)}
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      min="1"
+                      className="ms-input"
+                      style={{ width: 58, minWidth: 0, textAlign: 'center', padding: '6px 4px' }}
+                      value={matches}
+                      onChange={(e) => updateMatches(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="ms-qty-btn"
+                      style={{ flexShrink: 0 }}
+                      onClick={() => updateMatches(matches + 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ minWidth: 0 }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', marginBottom: 6 }}>
+                    Wins (max {matches})
+                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="ms-qty-btn"
+                      style={{ flexShrink: 0 }}
+                      disabled={wins <= 0}
+                      onClick={() => updateWins(wins - 1)}
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      min="0"
+                      max={matches}
+                      className="ms-input"
+                      style={{ width: 58, minWidth: 0, textAlign: 'center', padding: '6px 4px' }}
+                      value={wins}
+                      onChange={(e) => updateWins(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="ms-qty-btn"
+                      style={{ flexShrink: 0 }}
+                      disabled={wins >= matches}
+                      onClick={() => updateWins(wins + 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="ms-muted" style={{ fontSize: '0.85rem' }}>
+                Result preview:{' '}
+                <strong style={{ color: '#e2e8f0' }}>
+                  {wins}W - {losses}L ({wr}%)
+                </strong>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', marginBottom: 6 }}>
+                  Notes (optional)
+                </label>
+                <textarea
+                  className="ms-textarea"
+                  style={{ minHeight: 96 }}
+                  placeholder="Matchups, pod notes, mana issues, MVP cards..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="ms-modal-footer" style={{ marginTop: 18 }}>
+            <button type="button" className="ms-btn-ghost" onClick={onClose} disabled={saving}>
+              Cancel
+            </button>
+            <button type="submit" className="ms-btn-primary" disabled={saving}>
+              {saving ? 'Saving...' : 'Save Session'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
 /* ===== COMMANDER + PARTNER PICKER MODAL ===== */
 function CommanderPickerModal({ currentCommanders, onClose, onSaveCommanders }) {
   const [slot1, setSlot1] = useState(currentCommanders[0] || null);
@@ -1318,10 +1637,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
   const [statusMsg, setStatusMsg] = useState('');
 
   // Quick session logging
-  const [playedOn, setPlayedOn] = useState(todayIso());
-  const [matchCount, setMatchCount] = useState(1);
-  const [winCount, setWinCount] = useState(0);
-  const [savingMatch, setSavingMatch] = useState(false);
+  const [showLogModal, setShowLogModal] = useState(false);
 
   // Chart controls
   const [chartMode, setChartMode] = useState('cumulative');
@@ -1351,7 +1667,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
         await Promise.all([
           supabase
             .from('deck_history')
-            .select('id, played_on, match, win, created_at')
+            .select('id, played_on, match, win, notes, created_at')
             .eq('deck_id', deck.id)
             .order('played_on', { ascending: false }),
           supabase
@@ -1406,6 +1722,12 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (!statusMsg) return;
+    const t = setTimeout(() => setStatusMsg(''), 5000);
+    return () => clearTimeout(t);
+  }, [statusMsg]);
 
   // Fetch missing prices from Scryfall
   useEffect(() => {
@@ -1655,37 +1977,31 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
       .eq('owner_id', user.id);
   }
 
-  async function handleAddSession(e) {
-    e.preventDefault();
-    const m = Math.max(1, Number(matchCount || 1));
-    const w = Math.max(0, Math.min(Number(winCount || 0), m));
-    setSavingMatch(true);
-    setError('');
-    setStatusMsg('');
-    try {
-      const { data, error: insErr } = await supabase
-        .from('deck_history')
-        .insert({
-          deck_id: deckData.id,
-          user_id: user.id,
-          played_on: playedOn || todayIso(),
-          match: m,
-          win: w,
-        })
-        .select('id, played_on, match, win, created_at')
-        .single();
+  async function handleSaveSession({ playedOn, matches, wins, notes }) {
+  const m = Math.max(1, Number(matches || 1));
+  const w = Math.max(0, Math.min(Number(wins || 0), m));
+  setError('');
+  setStatusMsg('');
+  const { data, error: insErr } = await supabase
+    .from('deck_history')
+    .insert({
+      deck_id: deckData.id,
+      user_id: user.id,
+      played_on: playedOn || todayIso(),
+      match: m,
+      win: w,
+      notes: notes || null,
+    })
+    .select('id, played_on, match, win, notes, created_at')
+    .single();
 
-      if (insErr) throw insErr;
-      setHistory((prev) => [data, ...prev]);
-      setMatchCount(1);
-      setWinCount(0);
-      setStatusMsg('Session added!');
-    } catch (err) {
-      setError(err.message || 'Error saving session.');
-    } finally {
-      setSavingMatch(false);
-    }
+  if (insErr) {
+    setError(insErr.message || 'Error saving session.');
+    throw insErr;
   }
+  setHistory((prev) => [data, ...prev]);
+  setStatusMsg('Session added!');
+}
 
   async function handleDeleteHistoryRow(rowId) {
     const { error: delErr } = await supabase.from('deck_history').delete().eq('id', rowId);
@@ -2167,75 +2483,74 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           />
         )}
         <div className="ms-detail-hero-gradient" />
-        <div className="ms-detail-hero-content">
-          <div className="ms-deck-title-with-ci">
-            <h1>{deckData.name}</h1>
-            <ColorIdentityPips colors={commanderCi} size={21} />
+        <div
+          className="ms-detail-hero-content"
+          style={{
+            display: 'flex',
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'flex-end',
+            flexWrap: 'wrap',
+            gap: 16,
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="ms-deck-title-with-ci">
+              <h1>{deckData.name}</h1>
+              <ColorIdentityPips colors={commanderCi} size={21} />
+            </div>
+            <div className="ms-detail-hero-meta">
+              <span className="ms-format-badge">{deckData.type || 'Other'}</span>
+              <span className="ms-count-pill">{totalCards} cards</span>
+              {totalPrice > 0 && (
+                <span className="ms-price-pill">€ {totalPrice.toFixed(2)}</span>
+              )}
+              {stats.matches > 0 && (
+                <span className="ms-deck-stats">
+                  {stats.wins}W - {stats.losses}L{' '}
+                  <strong className={stats.winrate >= 50 ? 'ms-text-green' : 'ms-text-red'}>
+                    ({stats.winrate.toFixed(1)}%)
+                  </strong>
+                </span>
+              )}
+            </div>
           </div>
-          <div className="ms-detail-hero-meta">
-            <span className="ms-format-badge">{deckData.type || 'Other'}</span>
-            <span className="ms-count-pill">{totalCards} cards</span>
-            {totalPrice > 0 && (
-              <span className="ms-price-pill">€ {totalPrice.toFixed(2)}</span>
-            )}
-            {stats.matches > 0 && (
-              <span className="ms-deck-stats">
-                {stats.wins}W - {stats.losses}L{' '}
-                <strong className={stats.winrate >= 50 ? 'ms-text-green' : 'ms-text-red'}>
-                  ({stats.winrate.toFixed(1)}%)
-                </strong>
-              </span>
-            )}
-          </div>
+
+          <button
+            type="button"
+            className="ms-btn-primary"
+            onClick={() => setShowLogModal(true)}
+          >
+            + Log Session
+          </button>
         </div>
       </section>
 
       {error && <div className="ms-alert-error">{error}</div>}
-      {statusMsg && <div className="ms-alert-ok">{statusMsg}</div>}
+      {statusMsg && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 24,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 1000,
+            background: '#14532d',
+            color: '#f0fdf4',
+            border: '1px solid #22c55e',
+            padding: '10px 22px',
+            borderRadius: 10,
+            boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
+            fontWeight: 600,
+            fontSize: '0.9rem',
+            pointerEvents: 'none',
+          }}
+        >
+          {statusMsg}
+        </div>
+      )}
 
-      {/* Quick session logging bar */}
-      <form className="ms-quick-session-bar" onSubmit={handleAddSession}>
-        <div className="ms-quick-field">
-          <label>Day</label>
-          <input
-            type="date"
-            className="ms-input"
-            value={playedOn}
-            onChange={(e) => setPlayedOn(e.target.value)}
-            required
-          />
-        </div>
-        <div className="ms-quick-field">
-          <label>Matches</label>
-          <input
-            type="number"
-            min="1"
-            className="ms-input"
-            value={matchCount}
-            onChange={(e) => {
-              const val = Math.max(1, Number(e.target.value || 1));
-              setMatchCount(val);
-              if (winCount > val) setWinCount(val);
-            }}
-          />
-        </div>
-        <div className="ms-quick-field">
-          <label>Wins</label>
-          <input
-            type="number"
-            min="0"
-            max={matchCount}
-            className="ms-input"
-            value={winCount}
-            onChange={(e) =>
-              setWinCount(Math.max(0, Math.min(Number(e.target.value || 0), matchCount)))
-            }
-          />
-        </div>
-        <button type="submit" className="ms-btn-primary" disabled={savingMatch}>
-          {savingMatch ? 'Saving...' : '+ Add Session'}
-        </button>
-      </form>
+      
 
       {/* Tabs */}
       <div className="ms-folder-tabs">
@@ -2266,8 +2581,8 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
         <div className="ms-empty-state">Loading deck data...</div>
       ) : activeTab === 'stats' ? (
         <div className="ms-detail-stats-layout">
-          <div className="ms-stats-top-grid">
-            <div className="ms-panel ms-donut-panel">
+          <div className="ms-stats-top-grid" style={{ alignItems: 'stretch' }}>
+            <div className="ms-panel ms-donut-panel" style={{ justifyContent: 'center' }}>
               <h3>Win/Loss Summary</h3>
               <WinLossDonut wins={stats.wins} losses={stats.losses} />
               <div className="ms-mini-kpis">
@@ -2320,7 +2635,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           </div>
 
           <div className="ms-panel">
-            <h3>Session Calendar ({history.length})</h3>
+            <h3>Session Calendar</h3>
             <SessionHistoryCalendar history={history} onDeleteRow={handleDeleteHistoryRow} />
           </div>
         </div>
@@ -2684,6 +2999,13 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           filename={exportModalData.filename}
           content={exportModalData.content}
           onClose={() => setExportModalData(null)}
+        />
+      )}
+      {showLogModal && (
+        <LogSessionModal
+          deckName={deckData.name}
+          onClose={() => setShowLogModal(false)}
+          onSave={handleSaveSession}
         />
       )}
     </div>
