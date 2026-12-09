@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Bell,
   Camera,
   Check,
   GripVertical,
@@ -10,6 +11,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Settings,
   Sparkles,
   Trash2,
   UserCheck,
@@ -757,9 +759,13 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
   const [wishlist, setWishlist] = useState([]);
   const [friends, setFriends] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [groupInvites, setGroupInvites] = useState([]);
   const [friendshipWithTarget, setFriendshipWithTarget] = useState(null);
 
   // Modals
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showNotificationsModal, setShowNotificationsModal] = useState(false);
+  const [busyNotifId, setBusyNotifId] = useState(null);
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [flexSlotToEdit, setFlexSlotToEdit] = useState(null); // index 0..3 or null
   const [showAddWishlist, setShowAddWishlist] = useState(false);
@@ -788,7 +794,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
     setWishlist([]);
 
     try {
-      const [profRes, decksRes, mpRes, wishRes, friendsRes] = await Promise.all([
+      const [profRes, decksRes, mpRes, wishRes, friendsRes, grpInvRes] = await Promise.all([
         supabase
           .from("profiles")
           .select("id, nickname, bio, avatar_url, favorite_cards, created_at")
@@ -821,6 +827,14 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
                 `and(requester_id.eq.${userId},addressee_id.eq.${targetUid}),and(requester_id.eq.${targetUid},addressee_id.eq.${userId})`
               )
               .maybeSingle(),
+        viewingSelf
+          ? supabase
+              .from("group_invitations")
+              .select("id, group_id, inviter_id, created_at")
+              .eq("invitee_id", userId)
+              .eq("status", "pending")
+              .order("created_at", { ascending: false })
+          : Promise.resolve({ data: [] }),
       ]);
 
       const profData = profRes.data || { id: targetUid, nickname: "", bio: "", avatar_url: "", favorite_cards: [] };
@@ -904,21 +918,36 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
       if (viewingSelf) {
         setFriendshipWithTarget(null);
         const fRows = friendsRes.error ? [] : friendsRes.data || [];
-        const otherIds = Array.from(
-          new Set(
-            fRows.map((f) =>
-              String(f.requester_id) === String(userId) ? f.addressee_id : f.requester_id
-            )
-          )
+        const rawGroupInvs = grpInvRes.error ? [] : grpInvRes.data || [];
+
+        const profileIdsSet = new Set();
+        fRows.forEach((f) => {
+          const otherId =
+            String(f.requester_id) === String(userId) ? f.addressee_id : f.requester_id;
+          if (otherId) profileIdsSet.add(otherId);
+        });
+        rawGroupInvs.forEach((inv) => {
+          if (inv.inviter_id) profileIdsSet.add(inv.inviter_id);
+        });
+
+        const inviteGroupIds = Array.from(
+          new Set(rawGroupInvs.map((inv) => inv.group_id).filter(Boolean))
         );
-        let profMap = new Map();
-        if (otherIds.length > 0) {
-          const { data: pList } = await supabase
-            .from("profiles")
-            .select("id, nickname, bio, avatar_url")
-            .in("id", otherIds);
-          profMap = new Map((pList || []).map((p) => [p.id, p]));
-        }
+
+        const [pListRes, gListRes] = await Promise.all([
+          profileIdsSet.size > 0
+            ? supabase
+                .from("profiles")
+                .select("id, nickname, bio, avatar_url")
+                .in("id", Array.from(profileIdsSet))
+            : Promise.resolve({ data: [] }),
+          inviteGroupIds.length > 0
+            ? supabase.from("groups").select("id, name").in("id", inviteGroupIds)
+            : Promise.resolve({ data: [] }),
+        ]);
+
+        const profMap = new Map((pListRes.data || []).map((p) => [p.id, p]));
+        const grpMap = new Map((gListRes.data || []).map((g) => [g.id, g.name]));
 
         const accepted = [];
         const pending = [];
@@ -942,8 +971,22 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
         accepted.sort((a, b) => a.nickname.localeCompare(b.nickname));
         setFriends(accepted);
         setRequests(pending);
+
+        setGroupInvites(
+          rawGroupInvs.map((inv) => {
+            const inviterProf = profMap.get(inv.inviter_id) || {};
+            return {
+              ...inv,
+              groupName: grpMap.get(inv.group_id) || "Group",
+              inviterName:
+                (inviterProf.nickname || "").trim() ||
+                (inv.inviter_id ? String(inv.inviter_id).slice(0, 6) : "Player"),
+            };
+          })
+        );
       } else {
         setFriendshipWithTarget(friendsRes.error ? null : friendsRes.data || null);
+        setGroupInvites([]);
       }
     } finally {
       setLoading(false);
@@ -1037,7 +1080,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
     );
   }
 
-  // ---- FRIENDSHIP ACTIONS ----
+  // ---- FRIENDSHIP & NOTIFICATION ACTIONS ----
   async function handleTargetFriendAction() {
     if (isMe) return;
     if (!friendshipWithTarget) {
@@ -1062,17 +1105,58 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
   }
 
   async function handleAcceptRequest(reqItem) {
-    await supabase
-      .from("friendships")
-      .update({ status: "accepted" })
-      .eq("id", reqItem.friendshipId);
-    loadProfileData();
+    setBusyNotifId(reqItem.friendshipId);
+    try {
+      const { error } = await supabase
+        .from("friendships")
+        .update({ status: "accepted" })
+        .eq("id", reqItem.friendshipId);
+      if (error) {
+        window.alert(`Error: ${error.message}`);
+        return;
+      }
+      await loadProfileData();
+    } finally {
+      setBusyNotifId(null);
+    }
   }
 
   async function handleDeleteFriendship(friendshipId, confirmMsg) {
     if (confirmMsg && !window.confirm(confirmMsg)) return;
-    await supabase.from("friendships").delete().eq("id", friendshipId);
-    loadProfileData();
+    setBusyNotifId(friendshipId);
+    try {
+      await supabase.from("friendships").delete().eq("id", friendshipId);
+      await loadProfileData();
+    } finally {
+      setBusyNotifId(null);
+    }
+  }
+
+  async function handleRespondGroupInvite(invId, accept) {
+    setBusyNotifId(invId);
+    try {
+      if (accept) {
+        const { error } = await supabase.rpc("accept_group_invitation", {
+          p_invitation_id: invId,
+        });
+        if (error) {
+          window.alert(`Error accepting invitation: ${error.message}`);
+          return;
+        }
+      } else {
+        const { error } = await supabase
+          .from("group_invitations")
+          .update({ status: "declined" })
+          .eq("id", invId);
+        if (error) {
+          window.alert(`Error declining invitation: ${error.message}`);
+          return;
+        }
+      }
+      await loadProfileData();
+    } finally {
+      setBusyNotifId(null);
+    }
   }
 
   const displayName =
@@ -1083,7 +1167,9 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
     ? new Date(profile.created_at).toLocaleDateString("en-US")
     : "";
 
-  const incomingCount = requests.filter((r) => r.isIncoming).length;
+  const incomingRequests = requests.filter((r) => r.isIncoming);
+  const incomingCount = incomingRequests.length;
+  const totalNotifs = incomingCount + groupInvites.length;
 
   function renderFriendActionBtn() {
     if (!friendshipWithTarget) {
@@ -1136,18 +1222,51 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
           </h2>
         </div>
 
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           {isMe ? (
             <>
-              <button type="button" className="btn" onClick={() => setShowEditProfile(true)}>
-                <Pencil size={15} /> Edit Profile
-              </button>
               <button
                 type="button"
-                className="btn danger"
-                onClick={() => (onLogout ? onLogout() : supabase.auth.signOut())}
+                className="btn"
+                title="Notifications"
+                aria-label="Notifications"
+                onClick={() => setShowNotificationsModal(true)}
+                style={{ position: "relative", padding: "8px 11px" }}
               >
-                <LogOut size={15} /> Logout
+                <Bell size={17} />
+                {totalNotifs > 0 && (
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: -5,
+                      right: -5,
+                      minWidth: 18,
+                      height: 18,
+                      padding: "0 4px",
+                      borderRadius: 999,
+                      background: "#ef4444",
+                      color: "#fff",
+                      fontSize: "0.68rem",
+                      fontWeight: 700,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {totalNotifs > 9 ? "9+" : totalNotifs}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                className="btn"
+                title="Settings"
+                aria-label="Settings"
+                onClick={() => setShowSettingsModal(true)}
+                style={{ padding: "8px 11px" }}
+              >
+                <Settings size={17} />
               </button>
             </>
           ) : (
@@ -1587,7 +1706,228 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
         </div>
       )}
 
-      {/* MODALS */}
+      {/* MODAL: SETTINGS */}
+      {showSettingsModal && (
+        <div
+          className="prof-modal-overlay"
+          onClick={() => setShowSettingsModal(false)}
+        >
+          <div
+            className="prof-modal"
+            style={{ maxWidth: 380 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="prof-modal-header">
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <Settings size={18} />
+                <h3>Settings</h3>
+              </div>
+              <button
+                type="button"
+                className="qty-btn"
+                onClick={() => setShowSettingsModal(false)}
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <button
+                type="button"
+                className="btn"
+                style={{ justifyContent: "flex-start", padding: "10px 14px" }}
+                onClick={() => {
+                  setShowSettingsModal(false);
+                  setShowEditProfile(true);
+                }}
+              >
+                <Pencil size={16} /> Edit Profile
+              </button>
+
+              <button
+                type="button"
+                className="btn danger"
+                style={{ justifyContent: "flex-start", padding: "10px 14px" }}
+                onClick={() => {
+                  setShowSettingsModal(false);
+                  if (onLogout) onLogout();
+                  else supabase.auth.signOut();
+                }}
+              >
+                <LogOut size={16} /> Logout
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: NOTIFICATIONS */}
+      {showNotificationsModal && (
+        <div
+          className="prof-modal-overlay"
+          onClick={() => setShowNotificationsModal(false)}
+        >
+          <div className="prof-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="prof-modal-header">
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <Bell size={18} />
+                <h3>Notifications</h3>
+                {totalNotifs > 0 && (
+                  <span
+                    style={{
+                      background: "rgba(239, 68, 68, 0.18)",
+                      color: "#f87171",
+                      border: "1px solid rgba(239, 68, 68, 0.4)",
+                      borderRadius: 999,
+                      fontSize: "0.75rem",
+                      fontWeight: 700,
+                      padding: "1px 8px",
+                    }}
+                  >
+                    {totalNotifs}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                className="qty-btn"
+                onClick={() => setShowNotificationsModal(false)}
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 16,
+                maxHeight: 420,
+                overflowY: "auto",
+              }}
+            >
+              {totalNotifs === 0 ? (
+                <p style={{ color: "var(--muted)", margin: 0 }}>
+                  No new notifications.
+                </p>
+              ) : (
+                <>
+                  {incomingRequests.length > 0 && (
+                    <div>
+                      <div
+                        style={{
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          textTransform: "uppercase",
+                          letterSpacing: "0.04em",
+                          color: "#93c5fd",
+                          marginBottom: 8,
+                        }}
+                      >
+                        Friend Requests ({incomingRequests.length})
+                      </div>
+                      <div className="lb-list">
+                        {incomingRequests.map((req) => (
+                          <div key={req.friendshipId} className="lb-row">
+                            <AvatarCircle
+                              name={req.nickname}
+                              url={req.avatar_url}
+                              size={32}
+                            />
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontWeight: 700 }}>{req.nickname}</div>
+                              <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
+                                wants to add you as a friend
+                              </div>
+                            </div>
+                            <div style={{ display: "flex", gap: 6 }}>
+                              <button
+                                type="button"
+                                className="btn primary btn-compact"
+                                disabled={busyNotifId === req.friendshipId}
+                                onClick={() => handleAcceptRequest(req)}
+                              >
+                                <Check size={14} /> Accept
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-compact"
+                                style={{
+                                  color: "#f87171",
+                                  borderColor: "rgba(248,113,113,0.35)",
+                                }}
+                                disabled={busyNotifId === req.friendshipId}
+                                onClick={() => handleDeleteFriendship(req.friendshipId)}
+                              >
+                                <X size={14} /> Decline
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {groupInvites.length > 0 && (
+                    <div>
+                      <div
+                        style={{
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          textTransform: "uppercase",
+                          letterSpacing: "0.04em",
+                          color: "#93c5fd",
+                          marginBottom: 8,
+                        }}
+                      >
+                        Group Invitations ({groupInvites.length})
+                      </div>
+                      <div className="lb-list">
+                        {groupInvites.map((inv) => (
+                          <div key={inv.id} className="lb-row">
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontWeight: 700 }}>{inv.groupName}</div>
+                              <div style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
+                                invited by {inv.inviterName}
+                              </div>
+                            </div>
+                            <div style={{ display: "flex", gap: 6 }}>
+                              <button
+                                type="button"
+                                className="btn primary btn-compact"
+                                disabled={busyNotifId === inv.id}
+                                onClick={() => handleRespondGroupInvite(inv.id, true)}
+                              >
+                                <Check size={14} /> Accept
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-compact"
+                                style={{
+                                  color: "#f87171",
+                                  borderColor: "rgba(248,113,113,0.35)",
+                                }}
+                                disabled={busyNotifId === inv.id}
+                                onClick={() => handleRespondGroupInvite(inv.id, false)}
+                              >
+                                <X size={14} /> Decline
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* OTHER MODALS */}
       {showEditProfile && (
         <EditProfileModal
           userId={userId}
@@ -1622,6 +1962,7 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
       {inspectDeck && (
         <PublicDeckCardsModal deck={inspectDeck} onClose={() => setInspectDeck(null)} />
       )}
+
       {showFriendsModal && (
         <div
           className="prof-modal-overlay"
@@ -1685,4 +2026,3 @@ export default function ProfilePage({ userId, userEmail, initialTargetUserId = n
     </div>
   );
 }
-
