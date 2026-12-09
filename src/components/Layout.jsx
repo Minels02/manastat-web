@@ -5,7 +5,6 @@ import {
   Layers,
   Library,
   LogOut,
-  ScanLine,
   Search,
   User,
   Users,
@@ -13,13 +12,14 @@ import {
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
+const PAYPAL_URL = "https://paypal.me/shangchi5"; // <-- sostituisci con il tuo link PayPal.me
+
 const NAV_ITEMS = [
-  { id: "decks", label: "Mazzi", icon: Layers },
-  { id: "collection", label: "Collezione", icon: Library },
-  { id: "search", label: "Esplora", icon: Search },
-  { id: "groups", label: "Gruppi", icon: Users },
-  { id: "scanner", label: "Scanner", icon: ScanLine },
-  { id: "profile", label: "Profilo", icon: User },
+  { id: "decks", label: "Decks", icon: Layers },
+  { id: "collection", label: "Collection", icon: Library },
+  { id: "search", label: "Explore", icon: Search },
+  { id: "groups", label: "Groups", icon: Users },
+  { id: "profile", label: "Profile", icon: User },
 ];
 
 export default function Layout({
@@ -37,7 +37,6 @@ export default function Layout({
   const [loadingNotifs, setLoadingNotifs] = useState(false);
   const [busyId, setBusyId] = useState(null);
 
-  // Recupera userId da Supabase se non viene passato come prop
   useEffect(() => {
     if (userId) {
       setResolvedUid(userId);
@@ -105,15 +104,15 @@ export default function Layout({
       setFriendReqs(
         rawFriends.map((r) => ({
           ...r,
-          requesterName: profMap.get(r.requester_id) || "Giocatore",
+          requesterName: profMap.get(r.requester_id) || "Player",
         }))
       );
 
       setGroupInvites(
         rawGroups.map((inv) => ({
           ...inv,
-          groupName: grpMap.get(inv.group_id) || "Gruppo",
-          inviterName: profMap.get(inv.inviter_id) || "Giocatore",
+          groupName: grpMap.get(inv.group_id) || "Group",
+          inviterName: profMap.get(inv.inviter_id) || "Player",
         }))
       );
     } finally {
@@ -121,7 +120,6 @@ export default function Layout({
     }
   }, [resolvedUid]);
 
-  // Ricarica le notifiche all'avvio e a ogni cambio tab
   useEffect(() => {
     loadNotifications();
   }, [loadNotifications, activeTab]);
@@ -137,7 +135,7 @@ export default function Layout({
           .update({ status: "accepted" })
           .eq("id", reqId);
         if (error) {
-          window.alert(`Errore: ${error.message}`);
+          window.alert(`Error: ${error.message}`);
           return;
         }
       } else {
@@ -157,7 +155,7 @@ export default function Layout({
           p_invitation_id: invId,
         });
         if (error) {
-          window.alert(`Errore accettazione invito: ${error.message}`);
+          window.alert(`Error accepting invitation: ${error.message}`);
           return;
         }
       } else {
@@ -174,19 +172,29 @@ export default function Layout({
 
   return (
     <div className="app-shell">
-      {/* Sidebar Desktop */}
+      {/* Desktop Sidebar */}
       <aside className="sidebar">
         <div className="brand-header-row">
           <div className="brand">
-            <span className="brand-dot" />
-            <h1>ManaStat</h1>
+            <img
+              src="/icon.png"
+              alt="LotusStat"
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 7,
+                objectFit: "cover",
+                flexShrink: 0,
+              }}
+            />
+            <h1>LotusStat</h1>
           </div>
 
           <button
             type="button"
             className="notif-bell-btn"
-            title="Notifiche"
-            aria-label="Notifiche"
+            title="Notifications"
+            aria-label="Notifications"
             onClick={() => {
               setShowNotifs(true);
               loadNotifications();
@@ -213,7 +221,10 @@ export default function Layout({
               <span className="nav-label-wrap">
                 {label}
                 {id === "profile" && notifCount > 0 && (
-                  <span className="notif-dot" title={`${notifCount} notifiche`} />
+                  <span
+                    className="notif-dot"
+                    title={`${notifCount} notifications`}
+                  />
                 )}
               </span>
             </button>
@@ -224,17 +235,47 @@ export default function Layout({
           <div className="user-pill" title={userEmail}>
             {userEmail}
           </div>
-          <button type="button" className="btn danger" onClick={onLogout}>
-            <LogOut size={16} />
-            <span>Esci</span>
-          </button>
+
+          <div className="sidebar-footer-actions">
+            <a
+              href={PAYPAL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="sidebar-support-btn"
+              title="Support LotusStat on PayPal"
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 8h1a4 4 0 0 1 0 8h-1" />
+                <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" />
+                <line x1="6" y1="1" x2="6" y2="4" />
+                <line x1="10" y1="1" x2="10" y2="4" />
+                <line x1="14" y1="1" x2="14" y2="4" />
+              </svg>
+              <span>Support Project</span>
+            </a>
+
+            <button type="button" className="btn danger" onClick={onLogout}>
+              <LogOut size={16} />
+              <span>Logout</span>
+            </button>
+          </div>
         </div>
       </aside>
 
-      {/* Contenuto principale */}
+      {/* Main Content */}
       <main className="main-content">{children}</main>
 
-      {/* Barra inferiore Mobile */}
+      {/* Mobile Bottom Nav */}
       <nav className="bottom-nav">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
           <button
@@ -254,7 +295,7 @@ export default function Layout({
         ))}
       </nav>
 
-      {/* Modale Notifiche */}
+      {/* Notifications Modal */}
       {showNotifs && (
         <div
           className="notif-modal-backdrop"
@@ -267,7 +308,7 @@ export default function Layout({
             <div className="notif-modal-header">
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <Bell size={18} />
-                <h3>Notifiche</h3>
+                <h3>Notifications</h3>
                 {notifCount > 0 && (
                   <span className="notif-count-pill">{notifCount}</span>
                 )}
@@ -276,7 +317,7 @@ export default function Layout({
                 type="button"
                 className="qty-btn"
                 onClick={() => setShowNotifs(false)}
-                aria-label="Chiudi"
+                aria-label="Close"
               >
                 <X size={16} />
               </button>
@@ -285,25 +326,25 @@ export default function Layout({
             <div className="notif-modal-body">
               {loadingNotifs && notifCount === 0 ? (
                 <p style={{ color: "var(--muted)", margin: 0 }}>
-                  Caricamento notifiche...
+                  Loading notifications...
                 </p>
               ) : notifCount === 0 ? (
                 <p style={{ color: "var(--muted)", margin: 0 }}>
-                  Nessuna nuova notifica.
+                  No new notifications.
                 </p>
               ) : (
                 <>
                   {friendReqs.length > 0 && (
                     <div className="notif-section">
                       <div className="notif-section-title">
-                        Richieste di amicizia ({friendReqs.length})
+                        Friend Requests ({friendReqs.length})
                       </div>
                       {friendReqs.map((req) => (
                         <div key={req.id} className="notif-item-row">
                           <div>
                             <strong>{req.requesterName}</strong>
                             <div className="notif-item-sub">
-                              vuole aggiungerti agli amici
+                              wants to add you as a friend
                             </div>
                           </div>
                           <div className="notif-item-actions">
@@ -313,7 +354,7 @@ export default function Layout({
                               disabled={busyId === req.id}
                               onClick={() => handleFriendResponse(req.id, true)}
                             >
-                              <Check size={14} /> Accetta
+                              <Check size={14} /> Accept
                             </button>
                             <button
                               type="button"
@@ -323,7 +364,7 @@ export default function Layout({
                                 handleFriendResponse(req.id, false)
                               }
                             >
-                              <X size={14} /> Rifiuta
+                              <X size={14} /> Decline
                             </button>
                           </div>
                         </div>
@@ -334,14 +375,14 @@ export default function Layout({
                   {groupInvites.length > 0 && (
                     <div className="notif-section">
                       <div className="notif-section-title">
-                        Inviti ai gruppi ({groupInvites.length})
+                        Group Invitations ({groupInvites.length})
                       </div>
                       {groupInvites.map((inv) => (
                         <div key={inv.id} className="notif-item-row">
                           <div>
                             <strong>{inv.groupName}</strong>
                             <div className="notif-item-sub">
-                              invitato da {inv.inviterName}
+                              invited by {inv.inviterName}
                             </div>
                           </div>
                           <div className="notif-item-actions">
@@ -351,7 +392,7 @@ export default function Layout({
                               disabled={busyId === inv.id}
                               onClick={() => handleGroupResponse(inv.id, true)}
                             >
-                              <Check size={14} /> Accetta
+                              <Check size={14} /> Accept
                             </button>
                             <button
                               type="button"
@@ -359,7 +400,7 @@ export default function Layout({
                               disabled={busyId === inv.id}
                               onClick={() => handleGroupResponse(inv.id, false)}
                             >
-                              <X size={14} /> Rifiuta
+                              <X size={14} /> Decline
                             </button>
                           </div>
                         </div>
