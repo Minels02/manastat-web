@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./lib/supabase";
+import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import Layout from "./components/Layout";
 import CollectionPage from "./pages/CollectionPage";
@@ -31,6 +32,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("decks");
   const [selectedDeck, setSelectedDeck] = useState(null);
   const [sharedDeckId, setSharedDeckId] = useState(() => getSharedDeckIdFromUrl());
+  const [showAuth, setShowAuth] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -40,6 +42,7 @@ export default function App() {
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession ?? null);
+      if (nextSession) setShowAuth(false);
     });
 
     const onPopState = () => setSharedDeckId(getSharedDeckIdFromUrl());
@@ -59,6 +62,7 @@ export default function App() {
         onExitShared={() => {
           window.history.pushState({}, "", "/");
           setSharedDeckId(null);
+          if (!session) setShowAuth(true);
         }}
       />
     );
@@ -67,13 +71,28 @@ export default function App() {
   if (checking) {
     return (
       <div className="login-wrap">
-        <p style={{ color: "var(--muted)" }}>Loading ManaStat...</p>
+        <p style={{ color: "var(--muted)" }}>Loading LotusStat...</p>
       </div>
     );
   }
 
   if (!session) {
-    return <LoginPage />;
+    if (!showAuth) {
+      return <LandingPage onOpenAuth={() => setShowAuth(true)} />;
+    }
+    return (
+      <div style={{ position: "relative" }}>
+        <button
+          type="button"
+          className="ms-btn-ghost"
+          onClick={() => setShowAuth(false)}
+          style={{ position: "fixed", top: 18, left: 18, zIndex: 20 }}
+        >
+          ← Home
+        </button>
+        <LoginPage />
+      </div>
+    );
   }
 
   return (
@@ -84,7 +103,10 @@ export default function App() {
         setSelectedDeck(null);
       }}
       userEmail={session.user?.email || ""}
-      onLogout={() => supabase.auth.signOut()}
+      onLogout={() => {
+        setShowAuth(false);
+        supabase.auth.signOut();
+      }}
     >
       {activeTab === "decks" ? (
         selectedDeck ? (
@@ -105,7 +127,10 @@ export default function App() {
         <ProfilePage
           userId={session.user.id}
           userEmail={session.user?.email || ""}
-          onLogout={() => supabase.auth.signOut()}
+          onLogout={() => {
+            setShowAuth(false);
+            supabase.auth.signOut();
+          }}
         />
       ) : activeTab === "collection" ? (
         <CollectionPage userId={session.user.id} />
