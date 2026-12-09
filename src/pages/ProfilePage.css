@@ -170,48 +170,64 @@
 /* ---- BANNER MAZZI PUBBLICI ---- */
 .prof-decks-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .prof-deck-banner {
   position: relative;
   width: 100%;
-  height: 96px;
+  min-height: 108px;
+  height: auto;
   border-radius: 12px;
   border: 1px solid var(--border, #2e3446);
   background-color: #161b26;
   background-size: cover;
-  background-position: center;
+  background-position: center 25%;
   overflow: hidden;
   padding: 0;
   cursor: pointer;
   color: #ffffff;
   text-align: left;
-  display: block;
+  display: flex;
   transition: border-color 0.15s ease, transform 0.15s ease;
 }
 
 .prof-deck-banner:hover {
   border-color: #60a5fa;
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 
 .prof-deck-banner-overlay {
   width: 100%;
-  height: 100%;
-  padding: 14px 16px;
+  min-height: 108px;
+  padding: 16px 18px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 6px;
+  gap: 10px;
   background: linear-gradient(
     90deg,
     rgba(16, 20, 29, 0.96) 0%,
-    rgba(16, 20, 29, 0.82) 48%,
-    rgba(16, 20, 29, 0.32) 100%
+    rgba(16, 20, 29, 0.84) 55%,
+    rgba(16, 20, 29, 0.52) 100%
   );
+}
+
+.prof-deck-banner-overlay > div:first-child {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.prof-deck-banner-overlay > div:first-child > span:not(:first-child) {
+  flex-shrink: 0;
+  background: rgba(15, 23, 42, 0.88) !important;
+  border: 1px solid rgba(96, 165, 250, 0.45) !important;
+  color: #93c5fd !important;
+  backdrop-filter: blur(4px);
 }
 
 /* ---- WISHLIST ---- */
@@ -439,6 +455,7 @@
   }
   .prof-edition-grid,
   .prof-card-detail-grid,
+  .prof-decks-grid { grid-template-columns: 1fr; }
   .prof-deck-view-grid {
     grid-template-columns: 1fr;
   }

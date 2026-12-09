@@ -116,6 +116,34 @@ button, input, select, textarea {
   flex-direction: column;
   gap: 8px;
 }
+.sidebar-support-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  color: #8b95a7;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-support-btn:hover {
+  background: rgba(59, 130, 246, 0.1);
+  border-color: rgba(96, 165, 250, 0.4);
+  color: #e2e8f0;
+}
+
+.sidebar-support-btn svg {
+  color: #60a5fa;
+  flex-shrink: 0;
+}
 
 .user-pill {
   font-size: 0.82rem;
