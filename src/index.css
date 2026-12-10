@@ -3680,3 +3680,192 @@ button, input, select, textarea {
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
+/* ---- GROUPS REVAMP ---- */
+.grp-hero-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95));
+  padding: 20px 22px;
+  margin-bottom: 16px;
+}
+
+.grp-hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.16;
+  filter: blur(4px) saturate(1.2);
+  pointer-events: none;
+}
+
+.grp-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.65) 100%);
+  pointer-events: none;
+}
+
+.grp-hero-content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.grp-avatar-stack-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.grp-avatar-stack {
+  display: flex;
+  align-items: center;
+  padding-left: 6px;
+}
+
+/* KPI Accents */
+.grp-kpi-accent {
+  border-top: 2px solid transparent;
+}
+.grp-kpi-accent .kpi-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.grp-kpi-accent.blue { border-top-color: #60a5fa; }
+.grp-kpi-accent.green { border-top-color: #4ade80; }
+.grp-kpi-accent.gold { border-top-color: #fbbf24; }
+.grp-kpi-accent.purple { border-top-color: #a78bfa; }
+
+/* Format Filter & Pills */
+.grp-format-filter-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.grp-format-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+  border: 1px solid rgba(96, 165, 250, 0.3);
+}
+
+.grp-format-pill.subtle {
+  background: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+.grp-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+/* Rich Leaderboard Rows */
+.grp-lb-card {
+  position: relative;
+  overflow: hidden;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(255, 255, 255, 0.02);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.grp-lb-card:hover {
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.grp-lb-card.rank-tier-1 {
+  border-color: rgba(251, 191, 36, 0.38);
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.08), rgba(255, 255, 255, 0.02));
+}
+.grp-lb-card.rank-tier-2 {
+  border-color: rgba(203, 213, 225, 0.28);
+  background: linear-gradient(90deg, rgba(203, 213, 225, 0.06), rgba(255, 255, 255, 0.02));
+}
+.grp-lb-card.rank-tier-3 {
+  border-color: rgba(217, 119, 6, 0.32);
+  background: linear-gradient(90deg, rgba(217, 119, 6, 0.06), rgba(255, 255, 255, 0.02));
+}
+
+.grp-lb-deck-bg {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 48%;
+  object-fit: cover;
+  opacity: 0.14;
+  mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.9), transparent);
+  -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.9), transparent);
+  pointer-events: none;
+}
+
+.grp-wr-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  overflow: hidden;
+}
+
+.grp-wr-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.grp-streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.18);
+  color: #fb923c;
+  border: 1px solid rgba(249, 115, 22, 0.35);
+}
+
+/* Rich Group Cards */
+.grp-card-rich {
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.grp-card-rich:hover {
+  transform: translateY(-2px);
+}
+.grp-card-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.grp-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.1);
+  padding: 3px 8px;
+  border-radius: 8px;
+}
+.grp-meta-pill.muted {
+  color: var(--muted);
+}

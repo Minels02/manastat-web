@@ -3,18 +3,24 @@ import { Upload, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { scryfallToCollectionRow } from "../lib/scryfall";
 
-const SECTION_HEADERS = new Set([
-  "deck", "mainboard", "sideboard", "commander", "companion",
-  "maybeboard", "considering", "tokens", "collection", "binder",
-]);
+const SECTION_HEADER_RX =
+  /^(deck|mainboard|main|sideboard|commander|comandante|companion|maybeboard|considering|tokens?|collection|binder|creatures?|planeswalkers?|instants?|sorceries|sorcery|artifacts?|enchantments?|battles?|lands?|other|about)s?(?:\s*\(\d+\))?:?$/i;
 
 function normalizeCardName(name) {
-  let n = String(name || "").trim();
-  if (n.includes("/") && !n.includes("//")) {
-    const parts = n.split("/").map((p) => p.trim()).filter(Boolean);
-    if (parts.length === 2) n = `${parts[0]} // ${parts[1]}`;
-  }
-  return n;
+  return String(name || "")
+    .replace(/\s*\/+\s*/g, " // ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function isFoilCsvValue(raw) {
+  const v = String(raw || "").trim().toLowerCase();
+  if (!v || /^(non[- ]?foil|normal|regular|false|0|no)$/.test(v)) return false;
+  return (
+    ["foil", "etched", "true", "1", "yes", "si", "sì", "f", "e", "ef", "fe"].includes(v) ||
+    v.includes("foil") ||
+    v.includes("etched")
+  );
 }
 
 function parseCollectionText(rawText) {
@@ -22,14 +28,63 @@ function parseCollectionText(rawText) {
   for (const rawLine of String(rawText || "").split(/\r?\n/)) {
     let line = rawLine.trim();
     if (!line || line.startsWith("//") || line.startsWith("#")) continue;
-    if (SECTION_HEADERS.has(line.replace(/:$/, "").toLowerCase())) continue;
+    if (!/^\d/.test(line) && SECTION_HEADER_RX.test(line)) continue;
 
     let foil = false;
-    if (/(\*[fFeE]\*|\[\s*foil\s*\]|\(\s*foil\s*\))/.test(line)) {
+
+    // 1. Tag colore/stato Archidekt (es. ^Have,#37d67a^)
+    line = line.replace(/\^[^^]+\^/g, " ").trim();
+
+    // 2. Rimuove marker non-finish come Commander o Proxy
+    line = line
+      .replace(
+        /\*(?:cmdr|commander|p|proxy)\*|\((?:cmdr|commander|p|proxy)\)|\[(?:cmdr|commander|p|proxy)(?:\{[^}]*\})?\]|#(commander|proxy)\b/gi,
+        " "
+      )
+      .trim();
+
+    // 3. Etched (*E*, *EF*, *FE*, *ETCHED*, (E), (Etched), [E], [Etched], <E>, <Etched>)
+    if (
+      /\*(?:e|ef|fe|etched)\*|\((?:e|ef|fe|etched)\)|\[(?:e|ef|fe|etched)\]|<(?:e|ef|fe|etched)>/i.test(
+        line
+      )
+    ) {
       foil = true;
-      line = line.replace(/\s*(\*[fFeE]\*|\[\s*foil\s*\]|\(\s*foil\s*\))\s*/g, " ").trim();
+      line = line
+        .replace(
+          /\*(?:e|ef|fe|etched)\*|\((?:e|ef|fe|etched)\)|\[(?:e|ef|fe|etched)\]|<(?:e|ef|fe|etched)>/gi,
+          " "
+        )
+        .trim();
     }
 
+    // 4. Foil e foil speciali (*F*, *FOIL*, *SF*, *HF*, *CF*, *GF*, *RF*, *TF*, (F), (Foil), [F], [Foil], <F>, <Foil>)
+    if (
+      /\*(?:f|foil|sf|hf|cf|gf|rf|tf)\*|\((?:f|foil)\)|\[(?:f|foil)\]|<(?:f|foil)>/i.test(line)
+    ) {
+      foil = true;
+      line = line
+        .replace(
+          /\*(?:f|foil|sf|hf|cf|gf|rf|tf)\*|\((?:f|foil)\)|\[(?:f|foil)\]|<(?:f|foil)>/gi,
+          " "
+        )
+        .trim();
+    }
+
+    // 5. Altri marker tra asterischi (*A* altered, *S* signed, *M* misprint, *PH* placeholder, ecc.)
+    line = line.replace(/\s*\*[A-Z0-9]{1,8}\*\s*/gi, " ").trim();
+
+    // 6. Tag inline (#Ramp, #!Draw, ecc.)
+    line = line.replace(/\s+#!?[^\s]+/g, "").trim();
+
+    // 7. Categorie Archidekt tra quadre (es. [Ramp,Artifact]) preservando eventuale [SET]
+    if (/\([A-Za-z0-9]{2,6}\)/.test(line)) {
+      line = line.replace(/\s*\[[^\]]+\]/g, "").trim();
+    } else {
+      line = line.replace(/\s*\[(?:[^\]]*[,{}\s][^\]]*|[^\]]{7,})\]/g, "").trim();
+    }
+
+    // 8. Quantità iniziale (es. 1, 4x, 36)
     let qty = 1;
     let rest = line;
     const mQty = line.match(/^(\d+)\s*[xX]?\s+(.+)$/);
@@ -38,14 +93,25 @@ function parseCollectionText(rawText) {
       rest = mQty[2].trim();
     }
 
+    // 9. Set (SET) o [SET], collector number ed eventuale suffisso finish finale (es. "(CMM) 396 F" o "(CMM) 396 E")
     let setCode = "";
     let collectorNumber = "";
     let name = rest;
-    const mSet = rest.match(/\s+[(\[]([A-Za-z0-9]{2,6})[)\]]\s*([A-Za-z0-9\-★]+)?\s*$/);
+    const mSet = rest.match(
+      /^(.+?)\s*(?:\(([A-Za-z0-9]{2,6})\)|\[([A-Za-z0-9]{2,6})\])(?:\s+#?([A-Za-z0-9\-★†]+))?(?:\s+(f|foil|e|ef|fe|etched))?\s*$/i
+    );
     if (mSet) {
-      setCode = mSet[1].toLowerCase();
-      collectorNumber = (mSet[2] || "").trim();
-      name = rest.slice(0, mSet.index).trim();
+      name = mSet[1].trim();
+      setCode = (mSet[2] || mSet[3] || "").toLowerCase();
+      const rawNum = (mSet[4] || "").trim();
+      const trailingFinish = (mSet[5] || "").toLowerCase();
+
+      if (rawNum && !trailingFinish && /^(f|foil|e|ef|fe|etched)$/i.test(rawNum)) {
+        foil = true;
+      } else {
+        collectorNumber = rawNum;
+        if (trailingFinish) foil = true;
+      }
     } else {
       name = rest.replace(/\s*[(\[].*?[)\]]\s*$/, "").trim();
     }
@@ -53,7 +119,13 @@ function parseCollectionText(rawText) {
     name = normalizeCardName(name);
     if (!name) continue;
 
-    entries.push({ quantity: qty, name, set_code: setCode, collector_number: collectorNumber, foil });
+    entries.push({
+      quantity: qty,
+      name,
+      set_code: setCode,
+      collector_number: collectorNumber,
+      foil,
+    });
   }
   return entries;
 }
@@ -83,13 +155,19 @@ function splitCsvLine(line, delim) {
 }
 
 function parseCollectionCsv(csvText) {
-  const lines = String(csvText || "").replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
+  const lines = String(csvText || "")
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .filter((l) => l.trim());
   if (lines.length < 2) return [];
 
   const headerLine = lines[0];
   const delim =
-    (headerLine.split(";").length > headerLine.split(",").length) ? ";" :
-    (headerLine.split("\t").length > headerLine.split(",").length) ? "\t" : ",";
+    headerLine.split(";").length > headerLine.split(",").length
+      ? ";"
+      : headerLine.split("\t").length > headerLine.split(",").length
+      ? "\t"
+      : ",";
 
   const headers = splitCsvLine(headerLine, delim).map((h) => h.toLowerCase());
   const idxOf = (...cands) => headers.findIndex((h) => cands.includes(h));
@@ -112,12 +190,42 @@ function parseCollectionCsv(csvText) {
     let setCode = iSet >= 0 ? String(cols[iSet] || "").trim().toLowerCase() : "";
     if (setCode.length > 6) setCode = "";
     const collectorNumber = iCn >= 0 ? String(cols[iCn] || "").trim() : "";
-    const foilRaw = iFoil >= 0 ? String(cols[iFoil] || "").trim().toLowerCase() : "";
-    const foil = ["foil", "etched", "true", "1", "yes", "si", "sì"].includes(foilRaw);
+    const foilRaw = iFoil >= 0 ? String(cols[iFoil] || "") : "";
+    const foil = isFoilCsvValue(foilRaw);
 
-    entries.push({ quantity: qty, name, set_code: setCode, collector_number: collectorNumber, foil });
+    entries.push({
+      quantity: qty,
+      name,
+      set_code: setCode,
+      collector_number: collectorNumber,
+      foil,
+    });
   }
   return entries;
+}
+
+function getScryfallMatchVariants(card) {
+  const variants = new Set();
+  const add = (raw) => {
+    const s = String(raw || "").trim().toLowerCase();
+    if (!s) return;
+    variants.add(s);
+    if (s.includes(" // ")) {
+      variants.add(s.replace(/\s*\/\/\s*/g, " / "));
+      variants.add(s.replace(/\s*\/\/\s*/g, "/"));
+      variants.add(s.split(" // ")[0].trim());
+    }
+  };
+
+  add(card?.name);
+  add(card?.flavor_name);
+  if (Array.isArray(card?.card_faces)) {
+    for (const face of card.card_faces) {
+      add(face?.name);
+      add(face?.flavor_name);
+    }
+  }
+  return Array.from(variants);
 }
 
 async function postScryfallBatch(identifiers) {
@@ -129,6 +237,45 @@ async function postScryfallBatch(identifiers) {
   if (!resp.ok) throw new Error(`Scryfall HTTP ${resp.status}`);
   const json = await resp.json();
   return json.data || [];
+}
+
+async function resolveSingleFallbackCard(ent) {
+  const queries = [];
+  if (ent.set_code) {
+    queries.push(
+      `https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(ent.name)}&set=${encodeURIComponent(ent.set_code)}`
+    );
+  }
+  queries.push(
+    `https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(ent.name)}`
+  );
+
+  for (const url of queries) {
+    try {
+      const r = await fetch(url, { headers: { Accept: "application/json" } });
+      if (r.ok) return await r.json();
+    } catch {
+      // passa al tentativo successivo
+    }
+  }
+
+  try {
+    const flavorQ = ent.set_code
+      ? `flavor:"${ent.name}" set:${ent.set_code}`
+      : `flavor:"${ent.name}"`;
+    const r = await fetch(
+      `https://api.scryfall.com/cards/search?q=${encodeURIComponent(flavorQ)}&unique=prints`,
+      { headers: { Accept: "application/json" } }
+    );
+    if (r.ok) {
+      const j = await r.json();
+      if (Array.isArray(j.data) && j.data.length > 0) return j.data[0];
+    }
+  } catch {
+    // ignora
+  }
+
+  return null;
 }
 
 export default function ImportCollectionModal({ userId, onClose, onSaved }) {
@@ -166,7 +313,10 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
         return line;
       });
       setText(normalized.join("\n"));
-      setStatus({ msg: `Loaded ${entries.length} rows from CSV. Click "Import to Collection" to confirm.`, type: "ok" });
+      setStatus({
+        msg: `Loaded ${entries.length} rows from CSV. Click "Import to Collection" to confirm.`,
+        type: "ok",
+      });
     } catch (err) {
       setStatus({ msg: `Error reading CSV: ${err.message}`, type: "err" });
     } finally {
@@ -186,6 +336,7 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
     setStatus({ msg: "Resolving cards on Scryfall...", type: "" });
 
     const resolved = [];
+    const pendingSingleFallback = [];
     const notFound = [];
     const batchSize = 70;
 
@@ -194,22 +345,31 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
         const chunk = entries.slice(start, start + batchSize);
         const doneCount = Math.min(start + chunk.length, entries.length);
         setProgress({ cur: doneCount, total: entries.length });
-        setStatus({ msg: `Resolving on Scryfall (${doneCount}/${entries.length})...`, type: "" });
+        setStatus({
+          msg: `Resolving on Scryfall (${doneCount}/${entries.length})...`,
+          type: "",
+        });
 
         const idToEntries = new Map();
         const identifiers = [];
 
         for (const ent of chunk) {
-          const key = ent.set_code && ent.collector_number
-            ? `set:${ent.set_code}|cn:${ent.collector_number}`
-            : `name:${ent.name.toLowerCase()}`;
+          let key;
+          let ident;
+          if (ent.set_code && ent.collector_number) {
+            key = `set:${ent.set_code}|cn:${ent.collector_number.toLowerCase()}`;
+            ident = { set: ent.set_code, collector_number: ent.collector_number };
+          } else if (ent.set_code) {
+            key = `set:${ent.set_code}|name:${ent.name.toLowerCase()}`;
+            ident = { name: ent.name, set: ent.set_code };
+          } else {
+            key = `name:${ent.name.toLowerCase()}`;
+            ident = { name: ent.name };
+          }
+
           if (!idToEntries.has(key)) {
             idToEntries.set(key, []);
-            identifiers.push(
-              ent.set_code && ent.collector_number
-                ? { set: ent.set_code, collector_number: ent.collector_number }
-                : { name: ent.name }
-            );
+            identifiers.push(ident);
           }
           idToEntries.get(key).push(ent);
         }
@@ -219,11 +379,16 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
 
         for (const c of found) {
           const cSet = String(c.set || "").toLowerCase();
-          const cCn = String(c.collector_number || "");
-          const cName = String(c.name || "").toLowerCase();
-          const cFront = cName.split("//")[0].trim();
+          const cCn = String(c.collector_number || "").toLowerCase();
+          const variants = getScryfallMatchVariants(c);
 
-          for (const k of [`set:${cSet}|cn:${cCn}`, `name:${cName}`, `name:${cFront}`]) {
+          const candidateKeys = [`set:${cSet}|cn:${cCn}`];
+          for (const v of variants) {
+            candidateKeys.push(`set:${cSet}|name:${v}`);
+            candidateKeys.push(`name:${v}`);
+          }
+
+          for (const k of candidateKeys) {
             if (idToEntries.has(k) && !matchedKeys.has(k)) {
               matchedKeys.add(k);
               for (const ent of idToEntries.get(k)) {
@@ -233,19 +398,19 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
           }
         }
 
-        // Name-only fallback if (set + collector_number) found nothing
-        const fallback = [];
+        // Name-only batch fallback if (set + collector_number / set + name) found nothing
+        const retryByName = [];
         for (const [k, ents] of idToEntries.entries()) {
           if (!matchedKeys.has(k)) {
-            if (k.startsWith("set:")) fallback.push(...ents);
-            else ents.forEach((e) => notFound.push(e.name));
+            if (k.startsWith("set:")) retryByName.push(...ents);
+            else pendingSingleFallback.push(...ents);
           }
         }
 
-        if (fallback.length > 0) {
+        if (retryByName.length > 0) {
           const fbMap = new Map();
           const fbIds = [];
-          for (const ent of fallback) {
+          for (const ent of retryByName) {
             const nk = ent.name.toLowerCase();
             if (!fbMap.has(nk)) {
               fbMap.set(nk, []);
@@ -256,9 +421,7 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
           const fbFound = await postScryfallBatch(fbIds);
           const fbMatched = new Set();
           for (const c of fbFound) {
-            const full = String(c.name || "").toLowerCase();
-            const front = full.split("//")[0].trim();
-            for (const cand of [full, front]) {
+            for (const cand of getScryfallMatchVariants(c)) {
               if (fbMap.has(cand) && !fbMatched.has(cand)) {
                 fbMatched.add(cand);
                 for (const ent of fbMap.get(cand)) {
@@ -268,11 +431,34 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
             }
           }
           for (const [nk, ents] of fbMap.entries()) {
-            if (!fbMatched.has(nk)) ents.forEach((e) => notFound.push(e.name));
+            if (!fbMatched.has(nk)) pendingSingleFallback.push(...ents);
           }
         }
 
         await new Promise((r) => setTimeout(r, 90));
+      }
+
+      // Single-card fallback for reskins / Universes Beyond (es. Princess Sarah (FCA)) e nomi fuzzy
+      if (pendingSingleFallback.length > 0) {
+        setStatus({
+          msg: `Checking ${pendingSingleFallback.length} special / reskin cards on Scryfall...`,
+          type: "",
+        });
+        const singleCache = new Map();
+        for (const ent of pendingSingleFallback) {
+          const cacheKey = `${ent.name.toLowerCase()}|${ent.set_code}`;
+          let c = singleCache.has(cacheKey) ? singleCache.get(cacheKey) : undefined;
+          if (c === undefined) {
+            c = await resolveSingleFallbackCard(ent);
+            singleCache.set(cacheKey, c);
+            await new Promise((r) => setTimeout(r, 75));
+          }
+          if (c) {
+            resolved.push(scryfallToCollectionRow(c, userId, ent.foil, ent.quantity));
+          } else {
+            notFound.push(ent.name);
+          }
+        }
       }
 
       if (!resolved.length) {
@@ -320,10 +506,22 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
       }
 
       const totalCopies = resolved.reduce((acc, r) => acc + r.quantity, 0);
-      const nfMsg = notFound.length ? ` · Not found: ${notFound.length}` : "";
-      setStatus({ msg: `Imported ${totalCopies} cards (${payload.length} printings)${nfMsg}`, type: "ok" });
       onSaved?.();
-      setTimeout(() => onClose(), 900);
+
+      if (notFound.length > 0) {
+        const sample = notFound.slice(0, 5).join(", ");
+        const extra = notFound.length > 5 ? ` (+${notFound.length - 5})` : "";
+        setStatus({
+          msg: `Imported ${totalCopies} cards (${payload.length} printings) · Not found (${notFound.length}): ${sample}${extra}`,
+          type: "err",
+        });
+      } else {
+        setStatus({
+          msg: `Imported ${totalCopies} cards (${payload.length} printings)`,
+          type: "ok",
+        });
+        setTimeout(() => onClose(), 900);
+      }
     } catch (err) {
       setStatus({ msg: `Import error: ${err.message}`, type: "err" });
     } finally {
@@ -338,14 +536,27 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
       <div className="modal-box modal-import" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h3>Import Collection (Moxfield / ManaBox / CSV)</h3>
-          <button type="button" className="modal-close-inline" onClick={() => !importing && onClose()}>
+          <button
+            type="button"
+            className="modal-close-inline"
+            onClick={() => !importing && onClose()}
+          >
             <X size={18} />
           </button>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+            flexWrap: "wrap",
+          }}
+        >
           <span style={{ color: "var(--muted)", fontSize: "0.86rem" }}>
-            Paste a list (e.g. <code>2x Rhystic Study (WOT) 25 *F*</code>) or upload a <code>.csv</code> file.
+            Paste a list (e.g. <code>2x Rhystic Study (WOT) 25 *F*</code>) or upload a{" "}
+            <code>.csv</code> file.
           </span>
           <button
             type="button"
@@ -367,7 +578,9 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
         <textarea
           className="input import-textarea"
           disabled={importing}
-          placeholder={"1 Sol Ring (CMM) 396\n2x Rhystic Study (WOT) 25 *F*\n1 Lightning Bolt"}
+          placeholder={
+            "1 Sol Ring (CMM) 396\n2x Rhystic Study (WOT) 25 *F*\n1 Walk-In Closet / Forgotten Cellar (DSK) 205 *E*\n1 Princess Sarah (FCA)"
+          }
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
@@ -381,7 +594,9 @@ export default function ImportCollectionModal({ userId, onClose, onSaved }) {
         {status.msg && <p className={`status-msg ${status.type}`}>{status.msg}</p>}
 
         <div className="modal-footer">
-          <button type="button" className="btn" onClick={onClose} disabled={importing}>Cancel</button>
+          <button type="button" className="btn" onClick={onClose} disabled={importing}>
+            Cancel
+          </button>
           <button type="button" className="btn primary" onClick={handleImport} disabled={importing}>
             {importing ? `Importing (${pct}%)...` : "Import to Collection"}
           </button>

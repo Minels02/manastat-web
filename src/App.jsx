@@ -31,6 +31,7 @@ export default function App() {
   const [checking, setChecking] = useState(true);
   const [activeTab, setActiveTab] = useState("decks");
   const [selectedDeck, setSelectedDeck] = useState(null);
+  const [viewingProfileId, setViewingProfileId] = useState(null);
   const [sharedDeckId, setSharedDeckId] = useState(() => getSharedDeckIdFromUrl());
   const [showAuth, setShowAuth] = useState(false);
 
@@ -101,6 +102,7 @@ export default function App() {
       onChangeTab={(tab) => {
         setActiveTab(tab);
         setSelectedDeck(null);
+        setViewingProfileId(null);
       }}
       userEmail={session.user?.email || ""}
       onLogout={() => {
@@ -127,6 +129,7 @@ export default function App() {
         <ProfilePage
           userId={session.user.id}
           userEmail={session.user?.email || ""}
+          initialTargetUserId={viewingProfileId}
           onLogout={() => {
             setShowAuth(false);
             supabase.auth.signOut();
@@ -135,7 +138,13 @@ export default function App() {
       ) : activeTab === "collection" ? (
         <CollectionPage userId={session.user.id} />
       ) : activeTab === "groups" ? (
-        <GroupsPage userId={session.user.id} />
+          <GroupsPage
+            userId={session.user.id}
+            onOpenProfile={(targetUid) => {
+              setViewingProfileId(targetUid === session.user.id ? null : targetUid);
+              setActiveTab("profile");
+            }}
+          />
       ) : activeTab === "search" ? (
         <ExplorePage currentUserId={session.user.id} />
       ) : (

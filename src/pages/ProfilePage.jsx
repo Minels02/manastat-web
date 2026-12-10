@@ -888,6 +888,10 @@ function EditProfileModal({ userId, profile, onClose, onSaved }) {
 // ============================================================================
 export default function ProfilePage({ userId, userEmail, initialTargetUserId = null, onLogout }) {
   const [viewingUserId, setViewingUserId] = useState(initialTargetUserId || userId);
+
+  useEffect(() => {
+    setViewingUserId(initialTargetUserId || userId);
+  }, [initialTargetUserId, userId]);
   const [activeSubTab, setActiveSubTab] = useState("showcase"); // showcase | decks | wishlist | friends
   const [loading, setLoading] = useState(true);
 

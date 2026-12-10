@@ -181,49 +181,158 @@ function formatDecklistText(list) {
 function parseDecklistText(rawText) {
   const lines = String(rawText || '').split(/\r?\n/);
   const parsed = [];
-  let inCommanderSection = false;
+  let inCommander = false;
+  let skipSection = false;
 
-  for (let line of lines) {
-    line = line.trim();
-    if (!line || line.startsWith('//') || line.startsWith('#')) continue;
+  const sectionRx =
+    /^(commander|comandante|deck|mainboard|main|sideboard|maybeboard|considering|companion|creatures?|planeswalkers?|instants?|sorceries|sorcery|artifacts?|enchantments?|battles?|lands?|other|about)s?(?:\s*\(\d+\))?:?$/i;
 
-    const lower = line.toLowerCase();
-    if (/^(commander|comandante)s?:?$/i.test(lower)) {
-      inCommanderSection = true;
+  for (const rawLine of lines) {
+    let line = rawLine.trim();
+    if (!line) {
+      if (inCommander && parsed.some((p) => p.isCommander)) inCommander = false;
       continue;
     }
-    if (/^(deck|mainboard|sideboard|maybeboard|companion|considering):?$/i.test(lower)) {
-      inCommanderSection = false;
+    if (line.startsWith('//') || line.startsWith('#')) continue;
+
+    if (!/^\d/.test(line) && sectionRx.test(line)) {
+      const lower = line.toLowerCase();
+      inCommander = lower.startsWith('commander') || lower.startsWith('comandante');
+      skipSection =
+        lower.startsWith('sideboard') ||
+        lower.startsWith('maybeboard') ||
+        lower.startsWith('considering');
       continue;
     }
+    if (skipSection) continue;
 
-    // Strip trailing tags like *F*, *E*, #tag, etc.
-    let cleaned = line.replace(/\s+\*[A-Z0-9]+\*.*$/i, '').replace(/\s+#.*$/, '').trim();
-    const qtyMatch = cleaned.match(/^(\d+)\s*x?\s+(.+)$/i);
+    let isFoil = false;
+    let finish = 'nonfoil'; // nonfoil | foil | etched
+    let isProxy = false;
+    let isCommander = inCommander;
+
+    // 1. Tag colore/stato Archidekt (es. ^Have,#37d67a^)
+    line = line.replace(/\^[^^]+\^/g, ' ').trim();
+
+    // 2. Commander esplicito (*CMDR*, (Commander), [Commander{top}], #commander)
+    if (
+      /\*(?:cmdr|commander)\*|\((?:cmdr|commander)\)|\[(?:cmdr|commander)(?:\{[^}]*\})?\]|#commander\b/i.test(
+        line
+      )
+    ) {
+      isCommander = true;
+      line = line
+        .replace(
+          /\*(?:cmdr|commander)\*|\((?:cmdr|commander)\)|\[(?:cmdr|commander)(?:\{[^}]*\})?\]|#commander\b/gi,
+          ' '
+        )
+        .trim();
+    }
+
+    // 3. Proxy (*P*, *PROXY*, (Proxy), [Proxy], #proxy)
+    if (/\*(?:p|proxy)\*|\((?:p|proxy)\)|\[(?:p|proxy)\]|#proxy\b/i.test(line)) {
+      isProxy = true;
+      line = line
+        .replace(/\*(?:p|proxy)\*|\((?:p|proxy)\)|\[(?:p|proxy)\]|#proxy\b/gi, ' ')
+        .trim();
+    }
+
+    // 4. Etched (*E*, *EF*, *FE*, *ETCHED*, (E), (Etched), [E], [Etched], <E>, <Etched>)
+    if (
+      /\*(?:e|ef|fe|etched)\*|\((?:e|ef|fe|etched)\)|\[(?:e|ef|fe|etched)\]|<(?:e|ef|fe|etched)>/i.test(
+        line
+      )
+    ) {
+      isFoil = true;
+      finish = 'etched';
+      line = line
+        .replace(
+          /\*(?:e|ef|fe|etched)\*|\((?:e|ef|fe|etched)\)|\[(?:e|ef|fe|etched)\]|<(?:e|ef|fe|etched)>/gi,
+          ' '
+        )
+        .trim();
+    }
+
+    // 5. Foil e foil speciali (*F*, *FOIL*, *SF*, *HF*, *CF*, *GF*, *RF*, *TF*, (F), (Foil), [F], [Foil], <F>, <Foil>)
+    if (
+      /\*(?:f|foil|sf|hf|cf|gf|rf|tf)\*|\((?:f|foil)\)|\[(?:f|foil)\]|<(?:f|foil)>/i.test(line)
+    ) {
+      isFoil = true;
+      if (finish === 'nonfoil') finish = 'foil';
+      line = line
+        .replace(
+          /\*(?:f|foil|sf|hf|cf|gf|rf|tf)\*|\((?:f|foil)\)|\[(?:f|foil)\]|<(?:f|foil)>/gi,
+          ' '
+        )
+        .trim();
+    }
+
+    // 6. Altri marker tra asterischi (*A* altered, *S* signed, *M* misprint, *PH* placeholder, ecc.)
+    line = line.replace(/\s*\*[A-Z0-9]{1,8}\*\s*/gi, ' ').trim();
+
+    // 7. Tag inline (#Ramp, #!Draw, ecc.)
+    line = line.replace(/\s+#!?[^\s]+/g, '').trim();
+
+    // 8. Categorie Archidekt tra quadre (es. [Ramp,Artifact]) preservando eventuale [SET]
+    if (/\([A-Za-z0-9]{3,6}\)/.test(line)) {
+      line = line.replace(/\s*\[[^\]]+\]/g, '').trim();
+    } else {
+      line = line.replace(/\s*\[(?:[^\]]*[,{}\s][^\]]*|[^\]]{7,})\]/g, '').trim();
+    }
+
+    // 9. Quantità iniziale (es. 1, 4x, 36)
     let qty = 1;
+    const qtyMatch = line.match(/^(\d+)\s*x?\s+(.+)$/i);
     if (qtyMatch) {
       qty = Math.max(1, parseInt(qtyMatch[1], 10));
-      cleaned = qtyMatch[2].trim();
+      line = qtyMatch[2].trim();
     }
 
-    // Extract optional (SET) collector number
-    const setMatch = cleaned.match(/^(.+?)\s+\(([A-Za-z0-9]{2,6})\)\s*([A-Za-z0-9-★†]+)?$/);
-    let name = cleaned;
+    // 10. Set (SET) o [SET], collector number ed eventuale suffisso finish finale (es. "(CMM) 396 F" o "(CMM) 396 E")
     let setCode = '';
     let collectorNum = '';
-    if (setMatch) {
-      name = setMatch[1].trim();
-      setCode = setMatch[2].toLowerCase();
-      collectorNum = (setMatch[3] || '').trim();
-    } else {
-      name = cleaned.replace(/\s+\([A-Za-z0-9]{2,6}\).*$/, '').trim();
+    const setNumMatch = line.match(
+      /^(.+?)\s*(?:\(([A-Za-z0-9]{3,6})\)|\[([A-Za-z0-9]{3,6})\])(?:\s+#?([A-Za-z0-9\-★†]+))?(?:\s+(f|foil|e|ef|fe|etched))?\s*$/i
+    );
+    if (setNumMatch) {
+      line = setNumMatch[1].trim();
+      setCode = (setNumMatch[2] || setNumMatch[3] || '').toLowerCase();
+      const rawNum = (setNumMatch[4] || '').trim();
+      const trailingFinish = (setNumMatch[5] || '').toLowerCase();
+
+      if (rawNum && !trailingFinish && /^(f|foil|e|ef|fe|etched)$/i.test(rawNum)) {
+        const tf = rawNum.toLowerCase();
+        isFoil = true;
+        finish = tf === 'e' || tf === 'ef' || tf === 'fe' || tf === 'etched' ? 'etched' : 'foil';
+      } else {
+        collectorNum = rawNum;
+        if (trailingFinish) {
+          isFoil = true;
+          finish =
+            trailingFinish === 'e' ||
+            trailingFinish === 'ef' ||
+            trailingFinish === 'fe' ||
+            trailingFinish === 'etched'
+              ? 'etched'
+              : 'foil';
+        }
+      }
     }
 
-    // Converte "/" singolo (es. "Walk-In Closet / Forgotten Cellar") in " // " per Scryfall
-    name = name.replace(/\s*\/+\s*/g, ' // ').trim();
-
+    // 11. Converte "/" singolo (es. "Walk-In Closet / Forgotten Cellar") in " // " per Scryfall
+    const name = line.replace(/\s*\/+\s*/g, ' // ').replace(/\s{2,}/g, ' ').trim();
     if (!name) continue;
-    parsed.push({ name, qty, setCode, collectorNum, isCommander: inCommanderSection });
+
+    parsed.push({
+      name,
+      qty,
+      setCode,
+      collectorNum,
+      isFoil,
+      finish,
+      isProxy,
+      isCommander,
+    });
   }
   return parsed;
 }
@@ -2392,9 +2501,10 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           dbRow,
           meta: {
             color_identity: sc.color_identity || [],
-            foil: false,
-            is_proxy: false,
-            price_eur: extractScryfallPrice(sc, false) ?? 0,
+            foil: Boolean(item.isFoil),
+            finish: item.finish || (item.isFoil ? 'foil' : 'nonfoil'),
+            is_proxy: Boolean(item.isProxy),
+            price_eur: extractScryfallPrice(sc, Boolean(item.isFoil)) ?? 0,
             set: (sc.set || '').toLowerCase(),
             set_name: sc.set_name || '',
             collector_number: sc.collector_number || '',
