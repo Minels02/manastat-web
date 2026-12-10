@@ -207,7 +207,7 @@ function parseDecklistText(rawText) {
     }
 
     // Extract optional (SET) collector number
-    const setMatch = cleaned.match(/^(.+?)\s+\(([A-Za-z0-9]{2,6})\)\s*([A-Za-z0-9-]+)?$/);
+    const setMatch = cleaned.match(/^(.+?)\s+\(([A-Za-z0-9]{2,6})\)\s*([A-Za-z0-9-★†]+)?$/);
     let name = cleaned;
     let setCode = '';
     let collectorNum = '';
@@ -218,6 +218,9 @@ function parseDecklistText(rawText) {
     } else {
       name = cleaned.replace(/\s+\([A-Za-z0-9]{2,6}\).*$/, '').trim();
     }
+
+    // Converte "/" singolo (es. "Walk-In Closet / Forgotten Cellar") in " // " per Scryfall
+    name = name.replace(/\s*\/+\s*/g, ' // ').trim();
 
     if (!name) continue;
     parsed.push({ name, qty, setCode, collectorNum, isCommander: inCommanderSection });
@@ -2202,6 +2205,41 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
   // Import list from Moxfield / Archidekt / ManaBox
   async function handleImportDecklist(parsedItems, mode) {
     const foundMap = new Map();
+
+    function registerCardInMap(sc, extraAlias = '') {
+      if (!sc) return;
+      const keys = new Set();
+      if (sc.name) {
+        keys.add(sc.name.toLowerCase());
+        if (sc.name.includes(' // ')) {
+          keys.add(sc.name.replace(/\s*\/\/\s*/g, ' / ').toLowerCase());
+          keys.add(sc.name.replace(/\s*\/\/\s*/g, '/').toLowerCase());
+          keys.add(sc.name.split(' // ')[0].trim().toLowerCase());
+        }
+      }
+      if (sc.flavor_name) {
+        keys.add(sc.flavor_name.toLowerCase());
+        if (sc.flavor_name.includes(' // ')) {
+          keys.add(sc.flavor_name.replace(/\s*\/\/\s*/g, ' / ').toLowerCase());
+          keys.add(sc.flavor_name.replace(/\s*\/\/\s*/g, '/').toLowerCase());
+          keys.add(sc.flavor_name.split(' // ')[0].trim().toLowerCase());
+        }
+      }
+      if (Array.isArray(sc.card_faces)) {
+        for (const face of sc.card_faces) {
+          if (face?.name) keys.add(face.name.toLowerCase());
+          if (face?.flavor_name) keys.add(face.flavor_name.toLowerCase());
+        }
+      }
+      if (extraAlias) {
+        keys.add(extraAlias.toLowerCase());
+      }
+      for (const k of keys) {
+        if (k) foundMap.set(k, sc);
+      }
+    }
+
+    // 1. Ricerca massiva su Scryfall (/cards/collection)
     for (let i = 0; i < parsedItems.length; i += 75) {
       const chunk = parsedItems.slice(i, i + 75);
       const identifiers = chunk.map((item) =>
@@ -2217,12 +2255,62 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
       if (!res.ok) throw new Error('Error in Scryfall response.');
       const json = await res.json();
       for (const sc of json.data || []) {
-        foundMap.set(String(sc.name || '').toLowerCase(), sc);
-        // Supporto anche per carte doppie scritte con un solo "/" (es. Walk-In Closet/Forgotten Cellar)
-        if (sc.name && sc.name.includes(' // ')) {
-          foundMap.set(sc.name.replace(' // ', '/').toLowerCase(), sc);
-          foundMap.set(sc.name.split(' // ')[0].toLowerCase(), sc);
+        registerCardInMap(sc);
+      }
+    }
+
+    // 2. Fallback per reskin / Universes Beyond (es. Princess Sarah (FCA)) o nomi non trovati nel batch
+    const missingItems = parsedItems.filter(
+      (item) => !foundMap.has(item.name.toLowerCase())
+    );
+
+    for (const item of missingItems) {
+      if (foundMap.has(item.name.toLowerCase())) continue;
+
+      let resolved = null;
+      const queries = [];
+      if (item.setCode) {
+        queries.push(
+          `https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(item.name)}&set=${encodeURIComponent(item.setCode)}`
+        );
+      }
+      queries.push(
+        `https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(item.name)}`
+      );
+
+      for (const url of queries) {
+        try {
+          const r = await fetch(url);
+          if (r.ok) {
+            resolved = await r.json();
+            break;
+          }
+        } catch {
+          // passa al tentativo successivo
         }
+      }
+
+      if (!resolved) {
+        try {
+          const flavorQ = item.setCode
+            ? `flavor:"${item.name}" set:${item.setCode}`
+            : `flavor:"${item.name}"`;
+          const r = await fetch(
+            `https://api.scryfall.com/cards/search?q=${encodeURIComponent(flavorQ)}&unique=prints`
+          );
+          if (r.ok) {
+            const j = await r.json();
+            if (Array.isArray(j.data) && j.data.length > 0) {
+              resolved = j.data[0];
+            }
+          }
+        } catch {
+          // ignora
+        }
+      }
+
+      if (resolved) {
+        registerCardInMap(resolved, item.name);
       }
     }
 
@@ -2235,12 +2323,16 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
       if (delErr) throw delErr;
     }
 
-    const toUpsertMap = new Map(); // chiave: scryfall_id per evitare duplicati nello stesso batch
+    const toUpsertMap = new Map();
     const addedNames = [];
+    const notFoundNames = [];
 
     for (const item of parsedItems) {
       const sc = foundMap.get(item.name.toLowerCase());
-      if (!sc || !sc.id) continue;
+      if (!sc || !sc.id) {
+        notFoundNames.push(item.name);
+        continue;
+      }
 
       const img =
         sc.image_uris?.normal ||
@@ -2262,13 +2354,11 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           .join('\n---\n') ||
         '';
 
-      // Controlla se è già presente nel batch corrente
       if (toUpsertMap.has(sc.id)) {
         toUpsertMap.get(sc.id).dbRow.quantity += item.qty;
         continue;
       }
 
-      // Controlla se è già nel mazzo (per scryfall_id o per nome)
       const existingIdx = nextCards.findIndex(
         (c) =>
           (c.scryfall_id && c.scryfall_id === sc.id) ||
@@ -2285,6 +2375,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
             .eq('id', nextCards[existingIdx].id);
           if (upErr) throw upErr;
         }
+        addedNames.push(item.qty > 1 ? `${item.qty}x ${sc.name}` : sc.name);
       } else {
         const dbRow = {
           deck_id: deckData.id,
@@ -2337,10 +2428,18 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
       }
     }
 
+    if (addedNames.length === 0 && notFoundNames.length > 0) {
+      throw new Error(`Cards not found on Scryfall: ${notFoundNames.join(', ')}`);
+    }
+
     setCards(nextCards);
     await syncCardsJson(nextCards);
     if (addedNames.length > 0) {
       await recordChangelog({ added: addedNames });
+    }
+
+    if (notFoundNames.length > 0) {
+      return `Imported ${addedNames.length} cards (not found: ${notFoundNames.join(', ')})`;
     }
     return `Successfully imported ${addedNames.length} cards!`;
   }
