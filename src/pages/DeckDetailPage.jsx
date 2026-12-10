@@ -2134,7 +2134,9 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
         '';
 
       const existingIdx = next.findIndex(
-        (c) => String(c.name || '').toLowerCase() === String(sc.name || '').toLowerCase()
+        (c) =>
+          (sc.id && c.scryfall_id === sc.id) ||
+          String(c.name || '').toLowerCase() === String(sc.name || '').toLowerCase()
       );
 
       if (existingIdx >= 0) {
@@ -2216,20 +2218,29 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
       const json = await res.json();
       for (const sc of json.data || []) {
         foundMap.set(String(sc.name || '').toLowerCase(), sc);
+        // Supporto anche per carte doppie scritte con un solo "/" (es. Walk-In Closet/Forgotten Cellar)
+        if (sc.name && sc.name.includes(' // ')) {
+          foundMap.set(sc.name.replace(' // ', '/').toLowerCase(), sc);
+          foundMap.set(sc.name.split(' // ')[0].toLowerCase(), sc);
+        }
       }
     }
 
     let nextCards = mode === 'replace' ? [] : [...cards];
     if (mode === 'replace') {
-      await supabase.from('deck_cards').delete().eq('deck_id', deckData.id);
+      const { error: delErr } = await supabase
+        .from('deck_cards')
+        .delete()
+        .eq('deck_id', deckData.id);
+      if (delErr) throw delErr;
     }
 
-    const toInsertDb = [];
+    const toUpsertMap = new Map(); // chiave: scryfall_id per evitare duplicati nello stesso batch
     const addedNames = [];
 
     for (const item of parsedItems) {
       const sc = foundMap.get(item.name.toLowerCase());
-      if (!sc) continue;
+      if (!sc || !sc.id) continue;
 
       const img =
         sc.image_uris?.normal ||
@@ -2251,23 +2262,33 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           .join('\n---\n') ||
         '';
 
+      // Controlla se è già presente nel batch corrente
+      if (toUpsertMap.has(sc.id)) {
+        toUpsertMap.get(sc.id).dbRow.quantity += item.qty;
+        continue;
+      }
+
+      // Controlla se è già nel mazzo (per scryfall_id o per nome)
       const existingIdx = nextCards.findIndex(
-        (c) => String(c.name || '').toLowerCase() === sc.name.toLowerCase()
+        (c) =>
+          (c.scryfall_id && c.scryfall_id === sc.id) ||
+          String(c.name || '').toLowerCase() === sc.name.toLowerCase()
       );
 
       if (existingIdx >= 0) {
         const newQty = Math.max(1, Number(nextCards[existingIdx].quantity || 1)) + item.qty;
         nextCards[existingIdx] = { ...nextCards[existingIdx], quantity: newQty };
         if (nextCards[existingIdx].id) {
-          await supabase
+          const { error: upErr } = await supabase
             .from('deck_cards')
             .update({ quantity: newQty })
             .eq('id', nextCards[existingIdx].id);
+          if (upErr) throw upErr;
         }
       } else {
         const dbRow = {
           deck_id: deckData.id,
-          scryfall_id: sc.id || '',
+          scryfall_id: sc.id,
           name: sc.name || '',
           type_line: sc.type_line || '',
           oracle_text: ot,
@@ -2276,7 +2297,7 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
           quantity: item.qty,
           is_commander: Boolean(item.isCommander),
         };
-        toInsertDb.push({
+        toUpsertMap.set(sc.id, {
           dbRow,
           meta: {
             color_identity: sc.color_identity || [],
@@ -2292,18 +2313,28 @@ export default function DeckDetailPage({ user, deck, onBack, onDeckUpdated, onDe
       }
     }
 
-    if (toInsertDb.length > 0) {
-      const { data: inserted, error: insErr } = await supabase
+    const toUpsertList = Array.from(toUpsertMap.values());
+    if (toUpsertList.length > 0) {
+      const { data: upserted, error: upErr } = await supabase
         .from('deck_cards')
-        .insert(toInsertDb.map((x) => x.dbRow))
+        .upsert(
+          toUpsertList.map((x) => x.dbRow),
+          { onConflict: 'deck_id,scryfall_id' }
+        )
         .select(
           'id, name, type_line, oracle_text, mana_cost, image_url, quantity, is_commander, scryfall_id'
         );
-      if (insErr) throw insErr;
+      if (upErr) throw upErr;
 
-      (inserted || []).forEach((row, idx) => {
-        nextCards.push({ ...row, ...(toInsertDb[idx]?.meta || {}) });
-      });
+      for (const row of upserted || []) {
+        const meta = toUpsertMap.get(row.scryfall_id)?.meta || {};
+        const idx = nextCards.findIndex((c) => c.scryfall_id === row.scryfall_id);
+        if (idx >= 0) {
+          nextCards[idx] = { ...nextCards[idx], ...row, ...meta };
+        } else {
+          nextCards.push({ ...row, ...meta });
+        }
+      }
     }
 
     setCards(nextCards);

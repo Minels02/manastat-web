@@ -3647,3 +3647,36 @@ button, input, select, textarea {
   align-items: center;
   justify-content: center;
 }
+/* ---- SCROLLBAR SCURA GLOBALE (inclusa textarea Import Decklist) ---- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #363e52 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: #363e52;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: #4d5a78;
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background-color: #5c8df6;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
