@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '../lib/supabase';
+import ExploreCardsTab from '../components/ExploreCardsTab';
 
 const FORMATS = [
   'Commander',
@@ -1098,7 +1099,8 @@ function PublicProfileView({ profileId, currentUserId, onBack, onOpenDeck }) {
 
 /* ===== MAIN EXPLORE PAGE ===== */
 export default function ExplorePage({ currentUserId }) {
-  const [mode, setMode] = useState('players'); // players | decks
+  const [mode, setMode] = useState('players'); // players | decks | cards
+  const [viewingCardDetail, setViewingCardDetail] = useState(false);
   const [query, setQuery] = useState('');
   const [formatFilter, setFormatFilter] = useState('ALL');
   const [commanderFilter, setCommanderFilter] = useState('');
@@ -1290,38 +1292,59 @@ export default function ExplorePage({ currentUserId }) {
 
   return (
     <div className="ms-page">
-      <header className="ms-page-header">
-        <div>
-          <h1>Explore</h1>
-          <p className="ms-muted">
-            Search community players or discover public decks filtered by format and commander.
-          </p>
-        </div>
-        <div className="ms-view-toggle">
-          <button
-            type="button"
-            className={`ms-view-btn ${mode === 'players' ? 'active' : ''}`}
-            onClick={() => {
-              setMode('players');
-              setError('');
-            }}
-          >
-            Players
-          </button>
-          <button
-            type="button"
-            className={`ms-view-btn ${mode === 'decks' ? 'active' : ''}`}
-            onClick={() => {
-              setMode('decks');
-              setError('');
-            }}
-          >
-            Public Decks
-          </button>
-        </div>
-      </header>
+      {!(mode === 'cards' && viewingCardDetail) && (
+        <header className="ms-page-header">
+          <div>
+            <h1>Explore</h1>
+            <p className="ms-muted">
+              Search community players, public decks, or explore all Magic cards.
+            </p>
+          </div>
+          <div className="ms-view-toggle">
+            <button
+              type="button"
+              className={`ms-view-btn ${mode === 'players' ? 'active' : ''}`}
+              onClick={() => {
+                setMode('players');
+                setViewingCardDetail(false);
+                setError('');
+              }}
+            >
+              Players
+            </button>
+            <button
+              type="button"
+              className={`ms-view-btn ${mode === 'decks' ? 'active' : ''}`}
+              onClick={() => {
+                setMode('decks');
+                setViewingCardDetail(false);
+                setError('');
+              }}
+            >
+              Public Decks
+            </button>
+            <button
+              type="button"
+              className={`ms-view-btn ${mode === 'cards' ? 'active' : ''}`}
+              onClick={() => {
+                setMode('cards');
+                setError('');
+              }}
+            >
+              Cards
+            </button>
+          </div>
+        </header>
+      )}
 
-      <section className="ms-filters-bar">
+      {mode === 'cards' ? (
+        <ExploreCardsTab
+          currentUserId={currentUserId}
+          onViewingCardChange={setViewingCardDetail}
+        />
+      ) : (
+        <>
+          <section className="ms-filters-bar">
         <input
           type="text"
           className="ms-input ms-search-input"
@@ -1549,6 +1572,8 @@ export default function ExplorePage({ currentUserId }) {
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

@@ -284,10 +284,27 @@ export default function SharedDeckPage({ deckId, session, onExitShared }) {
           style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}
         >
           <img
-            src="/logo-transparent.png"
+            src="/icon.png"
             alt="LotusStat"
-            style={{ height: 42, width: "auto", objectFit: "contain" }}
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 10,
+              objectFit: "cover",
+              display: "block",
+            }}
           />
+          <span
+            style={{
+              fontSize: "1.25rem",
+              fontWeight: 700,
+              color: "#f8fafc",
+              letterSpacing: "0.01em",
+              lineHeight: 1,
+            }}
+          >
+            LotusStat
+          </span>
         </div>
 
         <button type="button" className="ms-btn-primary" onClick={onExitShared}>
