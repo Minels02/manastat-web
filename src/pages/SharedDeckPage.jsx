@@ -129,7 +129,7 @@ function buildExportText(cards) {
   return lines.join("\n").trim();
 }
 
-export default function SharedDeckPage({ deckId, session, onExitShared }) {
+export default function SharedDeckPage({ deckId, session, onExitShared, onGoHome }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [deck, setDeck] = useState(null);
@@ -280,7 +280,7 @@ export default function SharedDeckPage({ deckId, session, onExitShared }) {
       {/* Topbar con Logo LotusStat */}
       <div className="ms-detail-topbar" style={{ marginBottom: 18 }}>
         <div
-          onClick={onExitShared}
+          onClick={onGoHome || onExitShared}
           style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}
         >
           <img

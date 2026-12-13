@@ -60,6 +60,11 @@ export default function App() {
       <SharedDeckPage
         deckId={sharedDeckId}
         session={session}
+        onGoHome={() => {
+          window.history.pushState({}, "", "/");
+          setSharedDeckId(null);
+          setShowAuth(false);
+        }}
         onExitShared={() => {
           window.history.pushState({}, "", "/");
           setSharedDeckId(null);
