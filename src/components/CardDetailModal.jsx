@@ -14,6 +14,7 @@ export default function CardDetailModal({
   onClose,
   onChangeQty,
   onUpdateCard,
+  onSyncPrices,
 }) {
   const [scryData, setScryData] = useState(null);
   const [prints, setPrints] = useState([]);
@@ -51,7 +52,24 @@ export default function CardDetailModal({
         const resp = await fetch(url);
         if (resp.ok) {
           const json = await resp.json();
-          if (!cancelled) setScryData(json);
+          if (!cancelled) {
+            setScryData(json);
+
+            if (typeof onSyncPrices === "function" && card?.id) {
+              const nextEur = parseEurPrice(json.prices?.eur);
+              const nextEurFoil = parseEurPrice(json.prices?.eur_foil);
+              const curEur = parseEurPrice(card.price_eur);
+              const curEurFoil = parseEurPrice(card.price_eur_foil);
+
+              const pricePatch = {};
+              if (nextEur !== null && nextEur !== curEur) pricePatch.price_eur = nextEur;
+              if (nextEurFoil !== null && nextEurFoil !== curEurFoil) pricePatch.price_eur_foil = nextEurFoil;
+
+              if (Object.keys(pricePatch).length > 0) {
+                onSyncPrices(card, pricePatch);
+              }
+            }
+          }
         }
       } catch {
         // fallback to local data

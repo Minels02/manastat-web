@@ -477,7 +477,22 @@ export default function CollectionPage({ userId }) {
       loadCollection();
     }
   }
+  async function handleSyncCardPrices(item, pricePatch) {
+    if (!item?.id || !pricePatch || Object.keys(pricePatch).length === 0) return;
 
+    setItems((prev) =>
+      prev.map((x) => (x.id === item.id ? { ...x, ...pricePatch } : x))
+    );
+    setSelectedCard((prev) =>
+      prev && prev.id === item.id ? { ...prev, ...pricePatch } : prev
+    );
+
+    await supabase
+      .from("user_collection")
+      .update({ ...pricePatch, updated_at: new Date().toISOString() })
+      .eq("id", item.id)
+      .eq("user_id", userId);
+  }
   async function handleCreateBinder() {
     const name = window.prompt("New Binder name (e.g., Trade Binder, Lands, Foils):");
     if (!name || !name.trim()) return;
@@ -1058,6 +1073,7 @@ export default function CollectionPage({ userId }) {
           onClose={() => setSelectedCard(null)}
           onChangeQty={changeQty}
           onUpdateCard={handleUpdateCard}
+          onSyncPrices={handleSyncCardPrices}
         />
       )}
 
