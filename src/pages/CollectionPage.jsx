@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   BookOpen,
@@ -11,6 +11,7 @@ import {
   Upload,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { parseEurPrice } from "../lib/scryfall";
 import ExpansionView from "../components/ExpansionView";
 import CardDetailModal from "../components/CardDetailModal";
 import AddCardModal from "../components/AddCardModal";
@@ -169,6 +170,9 @@ export default function CollectionPage({ userId }) {
   const [showImportModal, setShowImportModal] = useState(false);
   const [editingBinder, setEditingBinder] = useState(null);
   const [liveToast, setLiveToast] = useState("");
+  const [syncingPrices, setSyncingPrices] = useState(false);
+  const pricesSyncedForUserRef = useRef(null);
+  const silentPriceSyncIdsRef = useRef(new Set());
 
   function changeGroupMode(nextMode) {
     setGroupMode(nextMode);
@@ -184,6 +188,148 @@ export default function CollectionPage({ userId }) {
     );
   }
 
+  const syncAllCollectionPrices = useCallback(async (rows) => {
+    if (!userId || !Array.isArray(rows) || rows.length === 0) return;
+
+    const idEntries = [];
+    const seen = new Set();
+
+    for (const it of rows) {
+      const sid = String(it.scryfall_id || "").trim();
+      let ident = null;
+      let dedupKey = "";
+
+      if (sid && /^[0-9a-f-]{36}$/i.test(sid)) {
+        ident = { id: sid };
+        dedupKey = `id:${sid.toLowerCase()}`;
+      } else if (it.set_code && it.collector_number) {
+        const sc = String(it.set_code).trim().toLowerCase();
+        const cn = String(it.collector_number).trim();
+        ident = { set: sc, collector_number: cn };
+        dedupKey = `set:${sc}#${cn.toLowerCase()}`;
+      } else if (it.name) {
+        const cleanName = String(it.name).split("//")[0].trim();
+        if (cleanName) {
+          ident = { name: cleanName };
+          dedupKey = `name:${cleanName.toLowerCase()}`;
+        }
+      }
+
+      if (ident && !seen.has(dedupKey)) {
+        seen.add(dedupKey);
+        idEntries.push(ident);
+      }
+    }
+
+    if (idEntries.length === 0) return;
+
+    setSyncingPrices(true);
+    try {
+      const byId = new Map();
+      const bySetCn = new Map();
+      const byName = new Map();
+
+      for (let i = 0; i < idEntries.length; i += 75) {
+        const chunk = idEntries.slice(i, i + 75);
+        try {
+          const resp = await fetch("https://api.scryfall.com/cards/collection", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ identifiers: chunk }),
+          });
+          if (resp.ok) {
+            const body = await resp.json();
+            for (const sc of body.data || []) {
+              if (sc.id) byId.set(String(sc.id).toLowerCase(), sc);
+              if (sc.set && sc.collector_number) {
+                bySetCn.set(
+                  `${String(sc.set).toLowerCase()}::${String(sc.collector_number).toLowerCase()}`,
+                  sc
+                );
+              }
+              if (sc.name) {
+                byName.set(String(sc.name).toLowerCase(), sc);
+                byName.set(String(sc.name).split("//")[0].trim().toLowerCase(), sc);
+              }
+            }
+          }
+        } catch {
+          // ignora eventuali errori di rete sul singolo blocco
+        }
+
+        if (i + 75 < idEntries.length) {
+          await new Promise((r) => setTimeout(r, 120));
+        }
+      }
+
+      const patchesById = new Map();
+      for (const it of rows) {
+        const sid = String(it.scryfall_id || "").trim().toLowerCase();
+        const setCnKey =
+          it.set_code && it.collector_number
+            ? `${String(it.set_code).trim().toLowerCase()}::${String(it.collector_number).trim().toLowerCase()}`
+            : "";
+        const nameKey = String(it.name || "").toLowerCase();
+        const frontNameKey = String(it.name || "").split("//")[0].trim().toLowerCase();
+
+        const sc =
+          (sid && byId.get(sid)) ||
+          (setCnKey && bySetCn.get(setCnKey)) ||
+          byName.get(nameKey) ||
+          byName.get(frontNameKey);
+
+        if (!sc) continue;
+
+        const nextEur = parseEurPrice(sc.prices?.eur);
+        const nextEurFoil = parseEurPrice(sc.prices?.eur_foil);
+        const curEur = parseEurPrice(it.price_eur);
+        const curEurFoil = parseEurPrice(it.price_eur_foil);
+
+        const patch = {};
+        if (nextEur !== null && nextEur !== curEur) patch.price_eur = nextEur;
+        if (nextEurFoil !== null && nextEurFoil !== curEurFoil) patch.price_eur_foil = nextEurFoil;
+
+        if (Object.keys(patch).length > 0) {
+          patchesById.set(it.id, patch);
+        }
+      }
+
+      if (patchesById.size === 0) return;
+
+      // Aggiorna subito tutta la lista, i KPI e l'ordinamento in un colpo solo
+      setItems((prev) =>
+        prev.map((x) => {
+          const p = patchesById.get(x.id);
+          return p ? { ...x, ...p } : x;
+        })
+      );
+
+      // Salva su Supabase solo le carte cambiate (senza far scattare i toast)
+      const nowIso = new Date().toISOString();
+      const entries = Array.from(patchesById.entries());
+      for (const [id] of entries) silentPriceSyncIdsRef.current.add(id);
+
+      for (let i = 0; i < entries.length; i += 10) {
+        const batch = entries.slice(i, i + 10);
+        await Promise.all(
+          batch.map(([id, patch]) =>
+            supabase
+              .from("user_collection")
+              .update({ ...patch, updated_at: nowIso })
+              .eq("id", id)
+              .eq("user_id", userId)
+          )
+        );
+      }
+
+      setTimeout(() => {
+        for (const [id] of entries) silentPriceSyncIdsRef.current.delete(id);
+      }, 4000);
+    } finally {
+      setSyncingPrices(false);
+    }
+  }, [userId]);
+
   const loadCollection = useCallback(async () => {
     if (!userId) return;
     setLoading(true);
@@ -192,10 +338,16 @@ export default function CollectionPage({ userId }) {
       .select("*")
       .eq("user_id", userId)
       .order("name", { ascending: true });
-    if (!error) setItems(data || []);
+    if (!error) {
+      const rows = data || [];
+      setItems(rows);
+      if (pricesSyncedForUserRef.current !== userId) {
+        pricesSyncedForUserRef.current = userId;
+        syncAllCollectionPrices(rows);
+      }
+    }
     setLoading(false);
-  }, [userId]);
-
+  }, [userId, syncAllCollectionPrices]);
   const loadBinders = useCallback(async () => {
     if (!userId) return;
     const { data: bRows, error: bErr } = await supabase
@@ -262,7 +414,9 @@ export default function CollectionPage({ userId }) {
             const row = payload.new;
             setItems((prev) => prev.map((x) => (x.id === row.id ? row : x)));
             setSelectedCard((prev) => (prev && prev.id === row.id ? row : prev));
-            showToast(`Updated ${row.name} (${row.quantity}x)`);
+            if (!silentPriceSyncIdsRef.current.has(row.id)) {
+              showToast(`Updated ${row.name} (${row.quantity}x)`);
+            }
           } else if (payload.eventType === "DELETE" && payload.old) {
             const oldId = payload.old.id;
             setItems((prev) => prev.filter((x) => x.id !== oldId));
@@ -735,7 +889,14 @@ export default function CollectionPage({ userId }) {
   return (
     <div>
       <div className="toolbar-row" style={{ justifyContent: "space-between", marginBottom: 16 }}>
-        <h2 style={{ fontSize: "1.45rem" }}>Personal Collection</h2>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <h2 style={{ fontSize: "1.45rem" }}>Personal Collection</h2>
+          {syncingPrices && (
+            <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
+              Updating prices...
+            </span>
+          )}
+        </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <ExportDropdown
             items={sortedFlatItems}
